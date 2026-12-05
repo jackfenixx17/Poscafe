@@ -1,0 +1,40 @@
+Manual tecnico y de ejecucion - PosCafe
+
+1. Requisitos previos
+- Java JDK 17 o superior
+- Apache Maven 3.8 o superior
+- Docker Desktop
+
+2. Base de datos en Docker
+Desde la carpeta raiz del proyecto ejecutar:
+    docker compose up -d
+
+Al iniciar por primera vez, MySQL ejecuta los scripts de la carpeta db/:
+- db/01_estructura.sql (creacion de tablas y restricciones)
+- db/02_datos_iniciales.sql (roles, metodos de pago y cuenta base de administrador)
+
+Para comprobar que el contenedor esta activo:
+    docker compose ps
+
+Para reiniciar la base de datos desde cero:
+    docker compose down -v
+    docker compose up -d
+
+3. Configuracion de conexion
+Los datos de conexion se leen desde src/main/resources/db.properties.
+Tambien pueden definirse con las variables de entorno:
+- POSCAFE_DB_URL
+- POSCAFE_DB_USER
+- POSCAFE_DB_PASSWORD
+
+4. Pruebas unitarias
+Para ejecutar las pruebas de JUnit 5 (no requieren Docker activo):
+    mvn test
+
+5. Compilacion y ejecucion
+Con el contenedor de MySQL encendido:
+    mvn compile exec:java
+
+6. Acceso inicial
+Correo: admin@poscafe.com
+Contrasena: Admin123!

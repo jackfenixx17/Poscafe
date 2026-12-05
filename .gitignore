@@ -1,0 +1,12 @@
+target/
+bin/
+out/
+*.class
+*.jar
+*.log
+.vscode/
+.idea/
+*.iml
+nbproject/private/
+.DS_Store
+Thumbs.db
