@@ -23,6 +23,14 @@ import javax.swing.JTextField;
  * Ventana de inicio de sesion para autenticar trabajadores de PosCafe (RF-01).
  */
 public class LoginFrame extends JFrame {
+    private static final int ANCHO_VENTANA = 380;
+    private static final int ALTO_VENTANA = 190;
+    private static final int MARGEN_INTERNO = 16;
+    private static final int ESPACIO_CAMPOS = 8;
+    private static final int ESPACIO_VERTICAL = 12;
+    private static final int FILAS_CAMPOS = 2;
+    private static final int COLUMNAS_CAMPOS = 2;
+
     private final AuthService authService;
     private final UsuarioService usuarioService;
     private final ReporteService reporteService;
@@ -40,16 +48,24 @@ public class LoginFrame extends JFrame {
         this.campoCorreo = new JTextField();
         this.campoContrasena = new JPasswordField();
 
+        configurarVentana();
+        inicializarComponentes();
+    }
+
+    private void configurarVentana() {
         setTitle("PosCafe - Inicio de sesion");
-        setSize(380, 190);
+        setSize(ANCHO_VENTANA, ALTO_VENTANA);
         setResizable(false);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
+    }
 
-        JPanel contenedor = new JPanel(new BorderLayout(8, 12));
-        contenedor.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+    private void inicializarComponentes() {
+        JPanel contenedor = new JPanel(new BorderLayout(ESPACIO_CAMPOS, ESPACIO_VERTICAL));
+        contenedor.setBorder(BorderFactory.createEmptyBorder(
+                MARGEN_INTERNO, MARGEN_INTERNO, MARGEN_INTERNO, MARGEN_INTERNO));
 
-        JPanel panelCampos = new JPanel(new GridLayout(2, 2, 8, 8));
+        JPanel panelCampos = new JPanel(new GridLayout(FILAS_CAMPOS, COLUMNAS_CAMPOS, ESPACIO_CAMPOS, ESPACIO_CAMPOS));
         panelCampos.add(new JLabel("Correo electronico:"));
         panelCampos.add(campoCorreo);
         panelCampos.add(new JLabel("Contrasena:"));
@@ -71,19 +87,16 @@ public class LoginFrame extends JFrame {
         char[] caracteres = campoContrasena.getPassword();
         try {
             Optional<Usuario> usuario = authService.iniciarSesion(campoCorreo.getText(), new String(caracteres));
-            if (usuario.isPresent()) {
-                MenuPrincipalFrame menuPrincipal = new MenuPrincipalFrame(
-                        usuario.get(), authService, usuarioService, reporteService);
-                menuPrincipal.setVisible(true);
-                dispose();
-            } else {
+            if (usuario.isEmpty()) {
                 JOptionPane.showMessageDialog(
                         this,
                         "Credenciales incorrectas o cuenta inactiva.",
                         "Acceso denegado",
                         JOptionPane.WARNING_MESSAGE);
                 campoContrasena.setText("");
+                return;
             }
+            abrirMenuPrincipal(usuario.get());
         } catch (SQLException excepcion) {
             JOptionPane.showMessageDialog(
                     this,
@@ -93,5 +106,12 @@ public class LoginFrame extends JFrame {
         } finally {
             Arrays.fill(caracteres, '\0');
         }
+    }
+
+    private void abrirMenuPrincipal(Usuario usuarioAutenticado) {
+        MenuPrincipalFrame menuPrincipal = new MenuPrincipalFrame(
+                usuarioAutenticado, authService, usuarioService, reporteService);
+        menuPrincipal.setVisible(true);
+        dispose();
     }
 }

@@ -84,7 +84,7 @@ public class ReporteService {
     }
 
     private void validarPermisoAdministrador(Usuario solicitante) {
-        if (solicitante == null || !solicitante.isActivo() || !solicitante.esAdministrador()) {
+        if (solicitante == null || !solicitante.esAdministradorActivo()) {
             throw new SecurityException("Solo un administrador activo puede consultar reportes de ventas.");
         }
     }
