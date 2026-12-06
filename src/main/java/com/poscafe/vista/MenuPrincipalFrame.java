@@ -6,6 +6,7 @@ import com.poscafe.servicio.CategoriaService;
 import com.poscafe.servicio.ProductoService;
 import com.poscafe.servicio.ReporteService;
 import com.poscafe.servicio.UsuarioService;
+import com.poscafe.servicio.VentaService;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import javax.swing.BorderFactory;
@@ -14,7 +15,6 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
-import javax.swing.SwingConstants;
 
 /**
  * Ventana principal de PosCafe que habilita las pestanas segun el rol del usuario.
@@ -30,6 +30,7 @@ public class MenuPrincipalFrame extends JFrame {
     private final ReporteService reporteService;
     private final CategoriaService categoriaService;
     private final ProductoService productoService;
+    private final VentaService ventaService;
 
     /**
      * Crea el menu principal para el usuario que inicio sesion.
@@ -40,6 +41,7 @@ public class MenuPrincipalFrame extends JFrame {
      * @param reporteService servicio de generacion de reportes
      * @param categoriaService servicio de gestion de categorias
      * @param productoService servicio de productos e inventario
+     * @param ventaService servicio de punto de venta e historial
      * @throws IllegalArgumentException si alguna dependencia es nula
      */
     public MenuPrincipalFrame(
@@ -48,13 +50,15 @@ public class MenuPrincipalFrame extends JFrame {
             UsuarioService usuarioService,
             ReporteService reporteService,
             CategoriaService categoriaService,
-            ProductoService productoService) {
+            ProductoService productoService,
+            VentaService ventaService) {
         if (usuarioActual == null
                 || authService == null
                 || usuarioService == null
                 || reporteService == null
                 || categoriaService == null
-                || productoService == null) {
+                || productoService == null
+                || ventaService == null) {
             throw new IllegalArgumentException("Todas las dependencias del menu principal son obligatorias.");
         }
         this.usuarioActual = usuarioActual;
@@ -63,6 +67,7 @@ public class MenuPrincipalFrame extends JFrame {
         this.reporteService = reporteService;
         this.categoriaService = categoriaService;
         this.productoService = productoService;
+        this.ventaService = ventaService;
 
         configurarVentana();
         inicializarComponentes();
@@ -100,6 +105,7 @@ public class MenuPrincipalFrame extends JFrame {
 
     private JTabbedPane crearPanelPestanas() {
         JTabbedPane pestanas = new JTabbedPane();
+        PanelPuntoVenta panelPuntoVenta = new PanelPuntoVenta(usuarioActual, ventaService);
         PanelProductosInventario panelInventario = new PanelProductosInventario(
                 usuarioActual, productoService, categoriaService);
 
@@ -110,30 +116,23 @@ public class MenuPrincipalFrame extends JFrame {
             pestanas.addTab("Categorias", new PanelCategorias(usuarioActual, categoriaService));
         }
 
-        pestanas.addTab(
-                "Punto de venta",
-                crearPanelModuloPendiente("Modulo de Punto de Venta e Historial (integracion de equipo)."));
+        pestanas.addTab("Punto de venta", panelPuntoVenta);
         pestanas.addTab("Inventario", panelInventario);
 
-        // Recarga categorias y productos al cambiar a Inventario tras editar categorias.
+        // Sincroniza existencias y catalogo al cambiar entre Punto de venta e Inventario.
         pestanas.addChangeListener(evento -> {
             if (pestanas.getSelectedComponent() == panelInventario) {
                 panelInventario.recargarCatalogo();
+            } else if (pestanas.getSelectedComponent() == panelPuntoVenta) {
+                panelPuntoVenta.recargarDatos();
             }
         });
         return pestanas;
     }
 
-    private JPanel crearPanelModuloPendiente(String descripcion) {
-        JPanel panel = new JPanel(new BorderLayout());
-        JLabel etiqueta = new JLabel(descripcion, SwingConstants.CENTER);
-        panel.add(etiqueta, BorderLayout.CENTER);
-        return panel;
-    }
-
     private void cerrarSesion() {
         LoginFrame ventanaLogin = new LoginFrame(
-                authService, usuarioService, reporteService, categoriaService, productoService);
+                authService, usuarioService, reporteService, categoriaService, productoService, ventaService);
         ventanaLogin.setVisible(true);
         dispose();
     }

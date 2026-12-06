@@ -6,6 +6,7 @@ import com.poscafe.servicio.CategoriaService;
 import com.poscafe.servicio.ProductoService;
 import com.poscafe.servicio.ReporteService;
 import com.poscafe.servicio.UsuarioService;
+import com.poscafe.servicio.VentaService;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -38,6 +39,7 @@ public class LoginFrame extends JFrame {
     private final ReporteService reporteService;
     private final CategoriaService categoriaService;
     private final ProductoService productoService;
+    private final VentaService ventaService;
 
     private final JTextField campoCorreo;
     private final JPasswordField campoContrasena;
@@ -50,18 +52,21 @@ public class LoginFrame extends JFrame {
      * @param reporteService servicio de reportes
      * @param categoriaService servicio de gestion de categorias
      * @param productoService servicio de productos e inventario
-    */
+     * @param ventaService servicio de punto de venta e historial
+     */
     public LoginFrame(
             AuthService authService,
             UsuarioService usuarioService,
             ReporteService reporteService,
             CategoriaService categoriaService,
-            ProductoService productoService) {
+            ProductoService productoService,
+            VentaService ventaService) {
         if (authService == null
                 || usuarioService == null
                 || reporteService == null
                 || categoriaService == null
-                || productoService == null) {
+                || productoService == null
+                || ventaService == null) {
             throw new IllegalArgumentException("Todos los servicios son obligatorios para iniciar sesion.");
         }
         this.authService = authService;
@@ -69,6 +74,7 @@ public class LoginFrame extends JFrame {
         this.reporteService = reporteService;
         this.categoriaService = categoriaService;
         this.productoService = productoService;
+        this.ventaService = ventaService;
         this.campoCorreo = new JTextField();
         this.campoContrasena = new JPasswordField();
 
@@ -139,7 +145,8 @@ public class LoginFrame extends JFrame {
                 usuarioService,
                 reporteService,
                 categoriaService,
-                productoService);
+                productoService,
+                ventaService);
         menuPrincipal.setVisible(true);
         dispose();
     }
