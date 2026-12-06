@@ -22,10 +22,10 @@ public class VentaService {
     private final ProductoDAO productoDAO;
 
     /**
-     * Crea el servicio de ventas con los DAO necesarios.
+     * Crea el servicio de ventas con los repositorios requeridos.
      *
-     * @param ventaDAO para registrar y consultar ventas
-     * @param productoDAO repositorio para consultar productos y existencias
+     * @param ventaDAO repositorio de persistencia de ventas e historial
+     * @param productoDAO repositorio para consultar catalogo y validar existencias
      * @throws IllegalArgumentException si alguna dependencia es nula
      */
     public VentaService(VentaDAO ventaDAO, ProductoDAO productoDAO) {
@@ -40,21 +40,18 @@ public class VentaService {
     }
 
     /**
-     * Obtiene los productos activos que tienen existencias disponibles (RF-06).
+     * Obtiene los productos activos que cuentan con existencias disponibles para vender en mostrador (RF-06).
      *
-     * @param solicitante usuario que opera el punto de venta
+     * @param solicitante usuario autenticado que opera el punto de venta
      * @return lista de productos activos con existencias mayores a cero
      * @throws SecurityException si el solicitante no es un usuario activo
      * @throws SQLException si ocurre un error al consultar la base de datos
      */
     public List<Producto> listarProductosDisponibles(Usuario solicitante) throws SQLException {
-        if (solicitante == null || !solicitante.isActivo()) {
-            throw new SecurityException("Solo un usuario activo puede operar el punto de venta.");
-        }
+        validarUsuarioActivo(solicitante);
 
-        List<Producto> todos = productoDAO.listarTodos();
         List<Producto> disponibles = new ArrayList<>();
-        for (Producto producto : todos) {
+        for (Producto producto : productoDAO.listarTodos()) {
             if (producto.isActivo() && producto.getExistencias() > 0) {
                 disponibles.add(producto);
             }
@@ -63,7 +60,7 @@ public class VentaService {
     }
 
     /**
-     * Valida los productos de la orden, verifica sus existencias y registra la venta (RF-05, RF-06).
+     * Valida la orden, verifica existencias vigentes, registra la venta y descuenta el inventario (RF-05, RF-06).
      *
      * @param solicitante cajero o administrador activo que registra el cobro
      * @param metodoPago metodo de pago elegido por el cliente
@@ -78,9 +75,7 @@ public class VentaService {
             Usuario solicitante,
             MetodoPago metodoPago,
             List<DetalleVenta> carrito) throws SQLException {
-        if (solicitante == null || !solicitante.isActivo()) {
-            throw new SecurityException("Solo un usuario activo puede registrar ventas.");
-        }
+        validarUsuarioActivo(solicitante);
         if (metodoPago == null) {
             throw new IllegalArgumentException("Debe seleccionar un metodo de pago.");
         }
@@ -88,44 +83,8 @@ public class VentaService {
             throw new IllegalArgumentException("Debe agregar al menos un producto a la orden.");
         }
 
-        // Consolida cantidades por producto para respetar la restriccion UNIQUE (id_venta, id_producto).
-        Map<Integer, Integer> cantidadesPorProducto = new LinkedHashMap<>();
-        for (DetalleVenta item : carrito) {
-            if (item == null) {
-                throw new IllegalArgumentException("No se permiten renglones nulos en la orden.");
-            }
-            int idProducto = item.getIdProducto();
-            int cantidadAcumulada = cantidadesPorProducto.getOrDefault(idProducto, 0) + item.getCantidad();
-            cantidadesPorProducto.put(idProducto, cantidadAcumulada);
-        }
-
-        List<DetalleVenta> detallesValidados = new ArrayList<>();
-        for (Map.Entry<Integer, Integer> entrada : cantidadesPorProducto.entrySet()) {
-            int idProducto = entrada.getKey();
-            int cantidadSolicitada = entrada.getValue();
-
-            Optional<Producto> encontrado = productoDAO.buscarPorId(idProducto);
-            if (encontrado.isEmpty()) {
-                throw new IllegalArgumentException("No se encontro el producto solicitado (ID " + idProducto + ").");
-            }
-
-            Producto producto = encontrado.get();
-            if (!producto.isActivo()) {
-                throw new IllegalArgumentException(
-                        "El producto '" + producto.getNombre() + "' esta inactivo y no puede venderse.");
-            }
-            if (cantidadSolicitada > producto.getExistencias()) {
-                throw new IllegalArgumentException(
-                        "Existencias insuficientes para '" + producto.getNombre()
-                                + "'. Disponibles: " + producto.getExistencias() + ".");
-            }
-
-            detallesValidados.add(new DetalleVenta(
-                    producto.getIdProducto(),
-                    producto.getNombre(),
-                    cantidadSolicitada,
-                    producto.getPrecio()));
-        }
+        Map<Integer, Integer> cantidadesPorProducto = consolidarCantidadesPorProducto(carrito);
+        List<DetalleVenta> detallesValidados = construirDetallesValidados(cantidadesPorProducto);
 
         Venta nuevaVenta = new Venta(
                 solicitante.getIdUsuario(),
@@ -136,24 +95,22 @@ public class VentaService {
     }
 
     /**
-     * Consulta el historial de ventas ordenado de la mas reciente a la mas antigua (RF-07).
+     * Consulta el historial completo de ventas realizadas ordenadas de la mas reciente a la mas antigua (RF-07).
      *
-     * @param solicitante usuario que consulta el historial
+     * @param solicitante usuario autenticado que consulta el historial
      * @return lista de ventas con sus productos vendidos
      * @throws SecurityException si el solicitante no es un usuario activo
      * @throws SQLException si ocurre un error al consultar la base de datos
      */
     public List<Venta> listarHistorialVentas(Usuario solicitante) throws SQLException {
-        if (solicitante == null || !solicitante.isActivo()) {
-            throw new SecurityException("Solo un usuario activo puede consultar el historial de ventas.");
-        }
+        validarUsuarioActivo(solicitante);
         return ventaDAO.listarHistorial();
     }
 
     /**
      * Busca una venta registrada por su identificador unico (RF-07).
      *
-     * @param solicitante usuario que realiza la consulta
+     * @param solicitante usuario autenticado que realiza la consulta
      * @param idVenta identificador de la venta
      * @return {@code Optional} con la venta encontrada o vacio si no existe
      * @throws SecurityException si el solicitante no es un usuario activo
@@ -161,12 +118,65 @@ public class VentaService {
      * @throws SQLException si ocurre un error al consultar la base de datos
      */
     public Optional<Venta> buscarVentaPorId(Usuario solicitante, int idVenta) throws SQLException {
-        if (solicitante == null || !solicitante.isActivo()) {
-            throw new SecurityException("Solo un usuario activo puede consultar el historial de ventas.");
-        }
+        validarUsuarioActivo(solicitante);
         if (idVenta <= 0) {
             throw new IllegalArgumentException("El identificador de la venta debe ser mayor que cero.");
         }
         return ventaDAO.buscarPorId(idVenta);
+    }
+
+    private void validarUsuarioActivo(Usuario solicitante) {
+        if (solicitante == null || !solicitante.isActivo()) {
+            throw new SecurityException("Solo un usuario activo puede operar el punto de venta y su historial.");
+        }
+    }
+
+    private Map<Integer, Integer> consolidarCantidadesPorProducto(List<DetalleVenta> carrito) {
+        // Consolida cantidades por producto para respetar la restriccion UNIQUE (id_venta, id_producto).
+        Map<Integer, Integer> cantidadesPorProducto = new LinkedHashMap<>();
+        for (DetalleVenta item : carrito) {
+            if (item == null) {
+                throw new IllegalArgumentException("No se permiten renglones nulos en la orden.");
+            }
+            int idProducto = item.getIdProducto();
+            int cantidadAcumulada = cantidadesPorProducto.getOrDefault(idProducto, 0) + item.getCantidad();
+            cantidadesPorProducto.put(idProducto, cantidadAcumulada);
+        }
+        return cantidadesPorProducto;
+    }
+
+    private List<DetalleVenta> construirDetallesValidados(Map<Integer, Integer> cantidadesPorProducto)
+            throws SQLException {
+        List<DetalleVenta> detallesValidados = new ArrayList<>();
+        for (Map.Entry<Integer, Integer> entrada : cantidadesPorProducto.entrySet()) {
+            int idProducto = entrada.getKey();
+            int cantidadSolicitada = entrada.getValue();
+            Producto producto = obtenerProductoVendible(idProducto, cantidadSolicitada);
+            detallesValidados.add(new DetalleVenta(
+                    producto.getIdProducto(),
+                    producto.getNombre(),
+                    cantidadSolicitada,
+                    producto.getPrecio()));
+        }
+        return detallesValidados;
+    }
+
+    private Producto obtenerProductoVendible(int idProducto, int cantidadSolicitada) throws SQLException {
+        Optional<Producto> encontrado = productoDAO.buscarPorId(idProducto);
+        if (encontrado.isEmpty()) {
+            throw new IllegalArgumentException("No se encontro el producto solicitado (ID " + idProducto + ").");
+        }
+
+        Producto producto = encontrado.get();
+        if (!producto.isActivo()) {
+            throw new IllegalArgumentException(
+                    "El producto '" + producto.getNombre() + "' esta inactivo y no puede venderse.");
+        }
+        if (cantidadSolicitada > producto.getExistencias()) {
+            throw new IllegalArgumentException(
+                    "Existencias insuficientes para '" + producto.getNombre()
+                            + "'. Disponibles: " + producto.getExistencias() + ".");
+        }
+        return producto;
     }
 }

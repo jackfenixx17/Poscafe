@@ -9,7 +9,9 @@ import com.poscafe.servicio.VentaService;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.event.ActionListener;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -31,6 +33,24 @@ import javax.swing.table.DefaultTableModel;
  * Panel grafico para registrar ventas en mostrador y consultar el historial de ventas (RF-06, RF-07).
  */
 public class PanelPuntoVenta extends JPanel {
+    private static final int MARGEN_PANEL = 10;
+    private static final int ESPACIO_LAYOUT = 10;
+    private static final int ESPACIO_SECCION = 8;
+    private static final int ESPACIO_VERTICAL_SELECCION = 4;
+    private static final int ANCHO_CAMPO_CANTIDAD = 5;
+    private static final int ESCALA_MONETARIA = 2;
+    private static final float TAMANO_FUENTE_TOTAL = 14f;
+    private static final String CANTIDAD_PREDETERMINADA = "1";
+    private static final String TITULO_PUNTO_VENTA = "Punto de venta";
+    private static final String TITULO_HISTORIAL = "Historial de ventas";
+    private static final DateTimeFormatter FORMATO_FECHA_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final String[] COLUMNAS_CARRITO = {
+        "Producto", "Cantidad", "Precio unitario ($)", "Subtotal ($)"
+    };
+    private static final String[] COLUMNAS_HISTORIAL = {
+        "ID", "Fecha y hora", "Cajero", "Metodo de pago", "Productos vendidos", "Total ($)"
+    };
+
     private final Usuario usuarioActual;
     private final VentaService ventaService;
     private final List<Producto> productosDisponibles;
@@ -63,25 +83,13 @@ public class PanelPuntoVenta extends JPanel {
         this.carrito = new ArrayList<>();
 
         this.selectorProducto = new JComboBox<>();
-        this.campoCantidad = new JTextField("1", 5);
-        this.modeloCarrito = new DefaultTableModel(
-                new String[]{"Producto", "Cantidad", "Precio unitario ($)", "Subtotal ($)"}, 0) {
-            @Override
-            public boolean isCellEditable(int fila, int columna) {
-                return false;
-            }
-        };
+        this.campoCantidad = new JTextField(CANTIDAD_PREDETERMINADA, ANCHO_CAMPO_CANTIDAD);
+        this.modeloCarrito = crearModeloSoloLectura(COLUMNAS_CARRITO);
         this.tablaCarrito = new JTable(modeloCarrito);
         this.selectorMetodoPago = new JComboBox<>(MetodoPago.values());
         this.etiquetaTotal = new JLabel("Total: $0.00");
 
-        this.modeloHistorial = new DefaultTableModel(
-                new String[]{"ID", "Fecha y hora", "Cajero", "Metodo de pago", "Productos vendidos", "Total ($)"}, 0) {
-            @Override
-            public boolean isCellEditable(int fila, int columna) {
-                return false;
-            }
-        };
+        this.modeloHistorial = crearModeloSoloLectura(COLUMNAS_HISTORIAL);
         this.tablaHistorial = new JTable(modeloHistorial);
 
         inicializarComponentes();
@@ -97,74 +105,85 @@ public class PanelPuntoVenta extends JPanel {
     }
 
     private void inicializarComponentes() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        setLayout(new BorderLayout(ESPACIO_LAYOUT, ESPACIO_LAYOUT));
+        setBorder(BorderFactory.createEmptyBorder(MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL));
 
         JTabbedPane subPestanas = new JTabbedPane();
+        subPestanas.addTab("Nueva venta", crearPanelNuevaVenta());
+        subPestanas.addTab("Historial de ventas", crearPanelHistorial());
+        add(subPestanas, BorderLayout.CENTER);
+    }
 
-        // Subpestana 1: Nueva venta (corresponde a RF-06)
-        JPanel panelNuevaVenta = new JPanel(new BorderLayout(10, 10));
-        panelNuevaVenta.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+    private DefaultTableModel crearModeloSoloLectura(String[] columnas) {
+        return new DefaultTableModel(columnas, 0) {
+            @Override
+            public boolean isCellEditable(int fila, int columna) {
+                return false;
+            }
+        };
+    }
 
-        JPanel panelSeleccion = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+    private JPanel crearPanelNuevaVenta() {
+        JPanel panelNuevaVenta = new JPanel(new BorderLayout(ESPACIO_LAYOUT, ESPACIO_LAYOUT));
+        panelNuevaVenta.setBorder(BorderFactory.createEmptyBorder(
+                MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL));
+
+        tablaCarrito.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        panelNuevaVenta.add(crearPanelSeleccion(), BorderLayout.NORTH);
+        panelNuevaVenta.add(new JScrollPane(tablaCarrito), BorderLayout.CENTER);
+        panelNuevaVenta.add(crearPanelCobro(), BorderLayout.SOUTH);
+        return panelNuevaVenta;
+    }
+
+    private JPanel crearPanelSeleccion() {
+        JPanel panelSeleccion = new JPanel(new FlowLayout(FlowLayout.LEFT, ESPACIO_SECCION, ESPACIO_VERTICAL_SELECCION));
         panelSeleccion.setBorder(BorderFactory.createTitledBorder("Agregar producto a la orden"));
-        JButton botonAgregar = new JButton("Agregar");
-        JButton botonRecargar = new JButton("Actualizar catalogo");
-        botonAgregar.addActionListener(evento -> agregarProductoAOrden());
-        botonRecargar.addActionListener(evento -> cargarProductosDisponibles());
         panelSeleccion.add(new JLabel("Producto:"));
         panelSeleccion.add(selectorProducto);
         panelSeleccion.add(new JLabel("Cantidad:"));
         panelSeleccion.add(campoCantidad);
-        panelSeleccion.add(botonAgregar);
-        panelSeleccion.add(botonRecargar);
+        panelSeleccion.add(crearBoton("Agregar", evento -> agregarProductoAOrden()));
+        panelSeleccion.add(crearBoton("Actualizar catalogo", evento -> cargarProductosDisponibles()));
+        return panelSeleccion;
+    }
 
-        tablaCarrito.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        JScrollPane scrollCarrito = new JScrollPane(tablaCarrito);
+    private JPanel crearPanelCobro() {
+        JPanel panelCobro = new JPanel(new BorderLayout(ESPACIO_LAYOUT, ESPACIO_SECCION));
 
-        JPanel panelCobro = new JPanel(new BorderLayout(10, 8));
-        JPanel panelAccionesCarrito = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        JButton botonQuitar = new JButton("Quitar seleccionado");
-        JButton botonVaciar = new JButton("Vaciar orden");
-        botonQuitar.addActionListener(evento -> quitarProductoDeOrden());
-        botonVaciar.addActionListener(evento -> vaciarOrden());
-        panelAccionesCarrito.add(botonQuitar);
-        panelAccionesCarrito.add(botonVaciar);
+        JPanel panelAccionesCarrito = new JPanel(new FlowLayout(FlowLayout.LEFT, ESPACIO_SECCION, 0));
+        panelAccionesCarrito.add(crearBoton("Quitar seleccionado", evento -> quitarProductoDeOrden()));
+        panelAccionesCarrito.add(crearBoton("Vaciar orden", evento -> vaciarOrden()));
 
-        JPanel panelConfirmar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        etiquetaTotal.setFont(etiquetaTotal.getFont().deriveFont(Font.BOLD, 14f));
-        JButton botonConfirmar = new JButton("Confirmar venta");
-        botonConfirmar.addActionListener(evento -> confirmarVenta());
+        JPanel panelConfirmar = new JPanel(new FlowLayout(FlowLayout.RIGHT, ESPACIO_LAYOUT, 0));
+        etiquetaTotal.setFont(etiquetaTotal.getFont().deriveFont(Font.BOLD, TAMANO_FUENTE_TOTAL));
         panelConfirmar.add(new JLabel("Metodo de pago:"));
         panelConfirmar.add(selectorMetodoPago);
         panelConfirmar.add(etiquetaTotal);
-        panelConfirmar.add(botonConfirmar);
+        panelConfirmar.add(crearBoton("Confirmar venta", evento -> confirmarVenta()));
 
         panelCobro.add(panelAccionesCarrito, BorderLayout.WEST);
         panelCobro.add(panelConfirmar, BorderLayout.EAST);
+        return panelCobro;
+    }
 
-        panelNuevaVenta.add(panelSeleccion, BorderLayout.NORTH);
-        panelNuevaVenta.add(scrollCarrito, BorderLayout.CENTER);
-        panelNuevaVenta.add(panelCobro, BorderLayout.SOUTH);
+    private JPanel crearPanelHistorial() {
+        JPanel panelHistorial = new JPanel(new BorderLayout(ESPACIO_LAYOUT, ESPACIO_LAYOUT));
+        panelHistorial.setBorder(BorderFactory.createEmptyBorder(
+                MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL));
 
-        // Subpestana 2: Historial de ventas (RF-07)
-        JPanel panelHistorial = new JPanel(new BorderLayout(10, 10));
-        panelHistorial.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-
-        JPanel barraHistorial = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        JButton botonActualizarHistorial = new JButton("Actualizar historial");
-        botonActualizarHistorial.addActionListener(evento -> cargarHistorialVentas());
-        barraHistorial.add(botonActualizarHistorial);
+        JPanel barraHistorial = new JPanel(new FlowLayout(FlowLayout.LEFT, ESPACIO_SECCION, 0));
+        barraHistorial.add(crearBoton("Actualizar historial", evento -> cargarHistorialVentas()));
 
         tablaHistorial.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        JScrollPane scrollHistorial = new JScrollPane(tablaHistorial);
-
         panelHistorial.add(barraHistorial, BorderLayout.NORTH);
-        panelHistorial.add(scrollHistorial, BorderLayout.CENTER);
+        panelHistorial.add(new JScrollPane(tablaHistorial), BorderLayout.CENTER);
+        return panelHistorial;
+    }
 
-        subPestanas.addTab("Nueva venta", panelNuevaVenta);
-        subPestanas.addTab("Historial de ventas", panelHistorial);
-        add(subPestanas, BorderLayout.CENTER);
+    private JButton crearBoton(String texto, ActionListener accion) {
+        JButton boton = new JButton(texto);
+        boton.addActionListener(accion);
+        return boton;
     }
 
     private void cargarProductosDisponibles() {
@@ -175,108 +194,106 @@ public class PanelPuntoVenta extends JPanel {
             selectorProducto.removeAllItems();
 
             for (Producto producto : productosDisponibles) {
-                String texto = producto.getNombre()
-                        + " - $" + producto.getPrecio().toPlainString()
-                        + " (Disp: " + producto.getExistencias() + ")";
-                selectorProducto.addItem(texto);
+                selectorProducto.addItem(formatearOpcionProducto(producto));
             }
         } catch (SecurityException excepcion) {
-            JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Punto de venta", JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError(TITULO_PUNTO_VENTA, excepcion.getMessage());
         } catch (SQLException excepcion) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "No fue posible cargar los productos disponibles desde la base de datos.",
-                    "Punto de venta",
-                    JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError(
+                    TITULO_PUNTO_VENTA,
+                    "No fue posible cargar los productos disponibles desde la base de datos.");
         }
+    }
+
+    private String formatearOpcionProducto(Producto producto) {
+        return producto.getNombre()
+                + " - $" + producto.getPrecio().toPlainString()
+                + " (Disp: " + producto.getExistencias() + ")";
     }
 
     private void cargarHistorialVentas() {
         try {
             List<Venta> ventas = ventaService.listarHistorialVentas(usuarioActual);
-            modeloHistorial.setRowCount(0);
-            DateTimeFormatter formatoFecha = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
-            for (Venta venta : ventas) {
-                modeloHistorial.addRow(new Object[]{
-                    venta.getIdVenta(),
-                    venta.getFechaHora().format(formatoFecha),
-                    venta.getNombreUsuario(),
-                    venta.getMetodoPago().getNombreBD(),
-                    venta.obtenerResumenProductos(),
-                    "$" + venta.getTotal().toPlainString()
-                });
-            }
+            actualizarTablaHistorial(ventas);
         } catch (SecurityException excepcion) {
-            JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Historial de ventas", JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError(TITULO_HISTORIAL, excepcion.getMessage());
         } catch (SQLException excepcion) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "No fue posible consultar el historial de ventas en la base de datos.",
-                    "Historial de ventas",
-                    JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError(
+                    TITULO_HISTORIAL,
+                    "No fue posible consultar el historial de ventas en la base de datos.");
+        }
+    }
+
+    private void actualizarTablaHistorial(List<Venta> ventas) {
+        modeloHistorial.setRowCount(0);
+        for (Venta venta : ventas) {
+            modeloHistorial.addRow(new Object[]{
+                venta.getIdVenta(),
+                venta.getFechaHora().format(FORMATO_FECHA_HORA),
+                venta.getNombreUsuario(),
+                venta.getMetodoPago().getNombreBD(),
+                venta.obtenerResumenProductos(),
+                "$" + venta.getTotal().toPlainString()
+            });
         }
     }
 
     private void agregarProductoAOrden() {
         int indice = selectorProducto.getSelectedIndex();
-        if (indice >= 0 && indice < productosDisponibles.size()) {
-            try {
-                int cantidad = Integer.parseInt(campoCantidad.getText().trim());
-                if (cantidad <= 0) {
-                    JOptionPane.showMessageDialog(this, "La cantidad debe ser mayor que cero.", "Punto de venta", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-
-                Producto producto = productosDisponibles.get(indice);
-                int indiceExistente = buscarEnCarrito(producto.getIdProducto());
-                int cantidadTotal = cantidad;
-                if (indiceExistente >= 0) {
-                    cantidadTotal = carrito.get(indiceExistente).getCantidad() + cantidad;
-                }
-
-                if (cantidadTotal > producto.getExistencias()) {
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "Existencias insuficientes para '" + producto.getNombre()
-                                    + "'. Disponibles: " + producto.getExistencias() + ".",
-                            "Punto de venta",
-                            JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-
-                DetalleVenta renglon = new DetalleVenta(
-                        producto.getIdProducto(),
-                        producto.getNombre(),
-                        cantidadTotal,
-                        producto.getPrecio());
-
-                if (indiceExistente >= 0) {
-                    carrito.set(indiceExistente, renglon);
-                } else {
-                    carrito.add(renglon);
-                }
-
-                campoCantidad.setText("1");
-                actualizarTablaCarrito();
-            } catch (NumberFormatException excepcion) {
-                JOptionPane.showMessageDialog(this, "Ingrese una cantidad entera valida.", "Punto de venta", JOptionPane.ERROR_MESSAGE);
-            } catch (IllegalArgumentException excepcion) {
-                JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Punto de venta", JOptionPane.ERROR_MESSAGE);
+        if (indice < 0 || indice >= productosDisponibles.size()) {
+            mostrarMensajeError(TITULO_PUNTO_VENTA, "No hay productos disponibles seleccionados.");
+            return;
+        }
+        try {
+            int cantidad = Integer.parseInt(campoCantidad.getText().trim());
+            if (cantidad <= 0) {
+                mostrarMensajeError(TITULO_PUNTO_VENTA, "La cantidad debe ser mayor que cero.");
+                return;
             }
-        } else {
-            JOptionPane.showMessageDialog(this, "No hay productos disponibles seleccionados.", "Punto de venta", JOptionPane.ERROR_MESSAGE);
+
+            Producto producto = productosDisponibles.get(indice);
+            int indiceExistente = buscarEnCarrito(producto.getIdProducto());
+            int cantidadTotal = (indiceExistente >= 0)
+                    ? carrito.get(indiceExistente).getCantidad() + cantidad
+                    : cantidad;
+
+            if (cantidadTotal > producto.getExistencias()) {
+                mostrarMensajeError(
+                        TITULO_PUNTO_VENTA,
+                        "Existencias insuficientes para '" + producto.getNombre()
+                                + "'. Disponibles: " + producto.getExistencias() + ".");
+                return;
+            }
+
+            DetalleVenta renglon = new DetalleVenta(
+                    producto.getIdProducto(),
+                    producto.getNombre(),
+                    cantidadTotal,
+                    producto.getPrecio());
+
+            if (indiceExistente >= 0) {
+                carrito.set(indiceExistente, renglon);
+            } else {
+                carrito.add(renglon);
+            }
+
+            campoCantidad.setText(CANTIDAD_PREDETERMINADA);
+            actualizarTablaCarrito();
+        } catch (NumberFormatException excepcion) {
+            mostrarMensajeError(TITULO_PUNTO_VENTA, "Ingrese una cantidad entera valida.");
+        } catch (IllegalArgumentException excepcion) {
+            mostrarMensajeError(TITULO_PUNTO_VENTA, excepcion.getMessage());
         }
     }
 
     private void quitarProductoDeOrden() {
         int fila = tablaCarrito.getSelectedRow();
-        if (fila >= 0 && fila < carrito.size()) {
-            carrito.remove(fila);
-            actualizarTablaCarrito();
-        } else {
-            JOptionPane.showMessageDialog(this, "Seleccione un producto de la orden para quitarlo.", "Punto de venta", JOptionPane.ERROR_MESSAGE);
+        if (fila < 0 || fila >= carrito.size()) {
+            mostrarMensajeError(TITULO_PUNTO_VENTA, "Seleccione un producto de la orden para quitarlo.");
+            return;
         }
+        carrito.remove(fila);
+        actualizarTablaCarrito();
     }
 
     private void vaciarOrden() {
@@ -285,33 +302,31 @@ public class PanelPuntoVenta extends JPanel {
     }
 
     private void confirmarVenta() {
-        if (!carrito.isEmpty()) {
-            try {
-                MetodoPago metodoPago = (MetodoPago) selectorMetodoPago.getSelectedItem();
-                Venta registrada = ventaService.registrarVenta(usuarioActual, metodoPago, carrito);
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Venta #" + registrada.getIdVenta() + " registrada correctamente.\n"
-                                + "Metodo de pago: " + registrada.getMetodoPago().getNombreBD() + "\n"
-                                + "Total cobrado: $" + registrada.getTotal().toPlainString(),
-                        "Punto de venta",
-                        JOptionPane.INFORMATION_MESSAGE);
-                carrito.clear();
-                actualizarTablaCarrito();
-                recargarDatos();
-            } catch (IllegalArgumentException | IllegalStateException | SecurityException excepcion) {
-                JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Punto de venta", JOptionPane.ERROR_MESSAGE);
-                cargarProductosDisponibles();
-            } catch (SQLException excepcion) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "No fue posible registrar la venta en la base de datos.",
-                        "Punto de venta",
-                        JOptionPane.ERROR_MESSAGE);
-            }
-        } else {
-            JOptionPane.showMessageDialog(this, "Agregue al menos un producto antes de confirmar la venta.", "Punto de venta", JOptionPane.ERROR_MESSAGE);
+        if (carrito.isEmpty()) {
+            mostrarMensajeError(TITULO_PUNTO_VENTA, "Agregue al menos un producto antes de confirmar la venta.");
+            return;
         }
+        try {
+            MetodoPago metodoPago = (MetodoPago) selectorMetodoPago.getSelectedItem();
+            Venta registrada = ventaService.registrarVenta(usuarioActual, metodoPago, carrito);
+            mostrarMensajeInfo(TITULO_PUNTO_VENTA, construirMensajeVentaRegistrada(registrada));
+            carrito.clear();
+            actualizarTablaCarrito();
+            recargarDatos();
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException excepcion) {
+            mostrarMensajeError(TITULO_PUNTO_VENTA, excepcion.getMessage());
+            cargarProductosDisponibles();
+        } catch (SQLException excepcion) {
+            mostrarMensajeError(
+                    TITULO_PUNTO_VENTA,
+                    "No fue posible registrar la venta en la base de datos.");
+        }
+    }
+
+    private String construirMensajeVentaRegistrada(Venta registrada) {
+        return "Venta #" + registrada.getIdVenta() + " registrada correctamente.\n"
+                + "Metodo de pago: " + registrada.getMetodoPago().getNombreBD() + "\n"
+                + "Total cobrado: $" + registrada.getTotal().toPlainString();
     }
 
     private int buscarEnCarrito(int idProducto) {
@@ -336,6 +351,14 @@ public class PanelPuntoVenta extends JPanel {
             });
             total = total.add(detalle.getSubtotal());
         }
-        etiquetaTotal.setText("Total: $" + total.setScale(2).toPlainString());
+        etiquetaTotal.setText("Total: $" + total.setScale(ESCALA_MONETARIA, RoundingMode.HALF_UP).toPlainString());
+    }
+
+    private void mostrarMensajeInfo(String titulo, String mensaje) {
+        JOptionPane.showMessageDialog(this, mensaje, titulo, JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void mostrarMensajeError(String titulo, String mensaje) {
+        JOptionPane.showMessageDialog(this, mensaje, titulo, JOptionPane.ERROR_MESSAGE);
     }
 }
