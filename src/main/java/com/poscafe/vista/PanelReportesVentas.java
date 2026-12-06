@@ -142,13 +142,19 @@ public class PanelReportesVentas extends JPanel {
     }
 
     private void consultarPorRango() {
+        LocalDate fechaInicio;
+        LocalDate fechaFin;
         try {
-            LocalDate fechaInicio = LocalDate.parse(campoFechaInicio.getText().trim());
-            LocalDate fechaFin = LocalDate.parse(campoFechaFin.getText().trim());
-            ResumenVentas resumen = reporteService.generarReportePorRango(usuarioActual, fechaInicio, fechaFin);
-            mostrarResumen(resumen);
+            fechaInicio = LocalDate.parse(campoFechaInicio.getText().trim());
+            fechaFin = LocalDate.parse(campoFechaFin.getText().trim());
         } catch (DateTimeParseException excepcion) {
             mostrarMensajeError("Ingrese las fechas con el formato AAAA-MM-DD (por ejemplo, 2026-12-05).");
+            return;
+        }
+
+        try {
+            ResumenVentas resumen = reporteService.generarReportePorRango(usuarioActual, fechaInicio, fechaFin);
+            mostrarResumen(resumen);
         } catch (IllegalArgumentException | SecurityException excepcion) {
             mostrarMensajeError(excepcion.getMessage());
         } catch (SQLException excepcion) {

@@ -87,16 +87,16 @@ public class LoginFrame extends JFrame {
         char[] caracteres = campoContrasena.getPassword();
         try {
             Optional<Usuario> usuario = authService.iniciarSesion(campoCorreo.getText(), new String(caracteres));
-            if (usuario.isPresent()) {
-                abrirMenuPrincipal(usuario.get());
-            } else {
+            if (usuario.isEmpty()) {
                 JOptionPane.showMessageDialog(
                         this,
                         "Credenciales incorrectas o cuenta inactiva.",
                         "Acceso denegado",
                         JOptionPane.WARNING_MESSAGE);
                 campoContrasena.setText("");
+                return;
             }
+            abrirMenuPrincipal(usuario.get());
         } catch (SQLException excepcion) {
             JOptionPane.showMessageDialog(
                     this,

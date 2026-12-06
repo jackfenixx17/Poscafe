@@ -180,15 +180,15 @@ public class PanelGestionUsuarios extends JPanel {
 
     private void cargarUsuarioSeleccionado() {
         int fila = tablaUsuarios.getSelectedRow();
-        if (fila >= 0 && fila < usuariosMostrados.size()) {
-            usuarioSeleccionado = usuariosMostrados.get(fila);
-            campoNombre.setText(usuarioSeleccionado.getNombre());
-            campoCorreo.setText(usuarioSeleccionado.getCorreoTexto());
-            selectorRol.setSelectedItem(usuarioSeleccionado.getRol());
-            campoContrasena.setText("");
-        } else {
+        if (fila < 0 || fila >= usuariosMostrados.size()) {
             usuarioSeleccionado = null;
+            return;
         }
+        usuarioSeleccionado = usuariosMostrados.get(fila);
+        campoNombre.setText(usuarioSeleccionado.getNombre());
+        campoCorreo.setText(usuarioSeleccionado.getCorreoTexto());
+        selectorRol.setSelectedItem(usuarioSeleccionado.getRol());
+        campoContrasena.setText("");
     }
 
     private void registrarUsuario() {
@@ -212,75 +212,75 @@ public class PanelGestionUsuarios extends JPanel {
     }
 
     private void actualizarUsuario() {
-        if (usuarioSeleccionado != null) {
-            try {
-                RolUsuario rol = (RolUsuario) selectorRol.getSelectedItem();
-                usuarioService.actualizarDatosUsuario(
-                        usuarioActual,
-                        usuarioSeleccionado.getIdUsuario(),
-                        campoNombre.getText(),
-                        campoCorreo.getText(),
-                        rol);
-                completarOperacionExitosa("Datos del usuario actualizados correctamente.");
-            } catch (IllegalArgumentException | SecurityException excepcion) {
-                mostrarMensajeError(excepcion.getMessage());
-            } catch (SQLException excepcion) {
-                mostrarMensajeError("No fue posible actualizar los datos del usuario.");
-            }
-        } else {
+        if (usuarioSeleccionado == null) {
             mostrarMensajeError("Seleccione un usuario de la tabla para modificarlo.");
+            return;
+        }
+        try {
+            RolUsuario rol = (RolUsuario) selectorRol.getSelectedItem();
+            usuarioService.actualizarDatosUsuario(
+                    usuarioActual,
+                    usuarioSeleccionado.getIdUsuario(),
+                    campoNombre.getText(),
+                    campoCorreo.getText(),
+                    rol);
+            completarOperacionExitosa("Datos del usuario actualizados correctamente.");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible actualizar los datos del usuario.");
         }
     }
 
     private void cambiarContrasena() {
-        if (usuarioSeleccionado != null) {
-            char[] caracteres = campoContrasena.getPassword();
-            try {
-                usuarioService.cambiarContrasena(
-                        usuarioActual,
-                        usuarioSeleccionado.getIdUsuario(),
-                        new String(caracteres));
-                mostrarMensajeInfo("Contrasena actualizada correctamente.");
-                campoContrasena.setText("");
-            } catch (IllegalArgumentException | SecurityException excepcion) {
-                mostrarMensajeError(excepcion.getMessage());
-            } catch (SQLException excepcion) {
-                mostrarMensajeError("No fue posible actualizar la contrasena del usuario.");
-            } finally {
-                Arrays.fill(caracteres, '\0');
-            }
-        } else {
+        if (usuarioSeleccionado == null) {
             mostrarMensajeError("Seleccione un usuario de la tabla para cambiar su contrasena.");
+            return;
+        }
+        char[] caracteres = campoContrasena.getPassword();
+        try {
+            usuarioService.cambiarContrasena(
+                    usuarioActual,
+                    usuarioSeleccionado.getIdUsuario(),
+                    new String(caracteres));
+            mostrarMensajeInfo("Contrasena actualizada correctamente.");
+            campoContrasena.setText("");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible actualizar la contrasena del usuario.");
+        } finally {
+            Arrays.fill(caracteres, '\0');
         }
     }
 
     private void desactivarUsuario() {
-        if (usuarioSeleccionado != null) {
-            try {
-                usuarioService.desactivarUsuario(usuarioActual, usuarioSeleccionado.getIdUsuario());
-                completarOperacionExitosa("Usuario desactivado correctamente.");
-            } catch (IllegalArgumentException | SecurityException excepcion) {
-                mostrarMensajeError(excepcion.getMessage());
-            } catch (SQLException excepcion) {
-                mostrarMensajeError("No fue posible desactivar la cuenta del usuario.");
-            }
-        } else {
+        if (usuarioSeleccionado == null) {
             mostrarMensajeError("Seleccione un usuario de la tabla para desactivarlo.");
+            return;
+        }
+        try {
+            usuarioService.desactivarUsuario(usuarioActual, usuarioSeleccionado.getIdUsuario());
+            completarOperacionExitosa("Usuario desactivado correctamente.");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible desactivar la cuenta del usuario.");
         }
     }
 
     private void activarUsuario() {
-        if (usuarioSeleccionado != null) {
-            try {
-                usuarioService.activarUsuario(usuarioActual, usuarioSeleccionado.getIdUsuario());
-                completarOperacionExitosa("Usuario reactivado correctamente.");
-            } catch (IllegalArgumentException | SecurityException excepcion) {
-                mostrarMensajeError(excepcion.getMessage());
-            } catch (SQLException excepcion) {
-                mostrarMensajeError("No fue posible reactivar la cuenta del usuario.");
-            }
-        } else {
+        if (usuarioSeleccionado == null) {
             mostrarMensajeError("Seleccione un usuario de la tabla para activarlo.");
+            return;
+        }
+        try {
+            usuarioService.activarUsuario(usuarioActual, usuarioSeleccionado.getIdUsuario());
+            completarOperacionExitosa("Usuario reactivado correctamente.");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible reactivar la cuenta del usuario.");
         }
     }
 
