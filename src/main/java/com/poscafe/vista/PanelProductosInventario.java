@@ -259,133 +259,133 @@ public class PanelProductosInventario extends JPanel {
 
     private void cargarProductoSeleccionado() {
         int fila = tablaProductos.getSelectedRow();
-        if (fila >= 0 && fila < productosMostrados.size()) {
-            productoSeleccionado = productosMostrados.get(fila);
-            campoNombre.setText(productoSeleccionado.getNombre());
-            campoDescripcion.setText(productoSeleccionado.getDescripcion());
-            campoPrecio.setText(productoSeleccionado.getPrecio().toPlainString());
-            campoExistencias.setText(String.valueOf(productoSeleccionado.getExistencias()));
-            campoMinimo.setText(String.valueOf(productoSeleccionado.getExistenciasMinimas()));
-            seleccionarCategoriaPorId(productoSeleccionado.getIdCategoria());
-        } else {
+        if (fila < 0 || fila >= productosMostrados.size()) {
             productoSeleccionado = null;
+            return;
         }
+        productoSeleccionado = productosMostrados.get(fila);
+        campoNombre.setText(productoSeleccionado.getNombre());
+        campoDescripcion.setText(productoSeleccionado.getDescripcion());
+        campoPrecio.setText(productoSeleccionado.getPrecio().toPlainString());
+        campoExistencias.setText(String.valueOf(productoSeleccionado.getExistencias()));
+        campoMinimo.setText(String.valueOf(productoSeleccionado.getExistenciasMinimas()));
+        seleccionarCategoriaPorId(productoSeleccionado.getIdCategoria());
     }
 
     private void registrarProducto() {
         Categoria categoria = (Categoria) selectorCategoria.getSelectedItem();
-        if (categoria != null) {
-            try {
-                BigDecimal precio = new BigDecimal(campoPrecio.getText().trim());
-                int existencias = Integer.parseInt(campoExistencias.getText().trim());
-                int minimo = Integer.parseInt(campoMinimo.getText().trim());
-
-                productoService.registrarProducto(
-                        usuarioActual,
-                        campoNombre.getText(),
-                        campoDescripcion.getText(),
-                        precio,
-                        existencias,
-                        minimo,
-                        categoria.getIdCategoria());
-                completarOperacionExitosa("Producto registrado correctamente.");
-            } catch (NumberFormatException excepcion) {
-                mostrarMensajeError("Ingrese valores numericos validos en precio, existencias y stock minimo.");
-            } catch (IllegalArgumentException | SecurityException excepcion) {
-                mostrarMensajeError(excepcion.getMessage());
-            } catch (SQLException excepcion) {
-                mostrarMensajeError("No fue posible registrar el producto en la base de datos.");
-            }
-        } else {
+        if (categoria == null) {
             mostrarMensajeError("Debe registrar y seleccionar una categoria antes de crear un producto.");
+            return;
+        }
+        try {
+            BigDecimal precio = new BigDecimal(campoPrecio.getText().trim());
+            int existencias = Integer.parseInt(campoExistencias.getText().trim());
+            int minimo = Integer.parseInt(campoMinimo.getText().trim());
+
+            productoService.registrarProducto(
+                    usuarioActual,
+                    campoNombre.getText(),
+                    campoDescripcion.getText(),
+                    precio,
+                    existencias,
+                    minimo,
+                    categoria.getIdCategoria());
+            completarOperacionExitosa("Producto registrado correctamente.");
+        } catch (NumberFormatException excepcion) {
+            mostrarMensajeError("Ingrese valores numericos validos en precio, existencias y stock minimo.");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible registrar el producto en la base de datos.");
         }
     }
 
     private void actualizarProducto() {
-        if (productoSeleccionado != null) {
-            Categoria categoria = (Categoria) selectorCategoria.getSelectedItem();
-            if (categoria != null) {
-                try {
-                    BigDecimal precio = new BigDecimal(campoPrecio.getText().trim());
-                    int minimo = Integer.parseInt(campoMinimo.getText().trim());
-
-                    productoService.actualizarDatosProducto(
-                            usuarioActual,
-                            productoSeleccionado.getIdProducto(),
-                            campoNombre.getText(),
-                            campoDescripcion.getText(),
-                            precio,
-                            minimo,
-                            categoria.getIdCategoria());
-                    completarOperacionExitosa("Producto actualizado correctamente.");
-                } catch (NumberFormatException excepcion) {
-                    mostrarMensajeError("Ingrese valores numericos validos en precio y stock minimo.");
-                } catch (IllegalArgumentException | SecurityException excepcion) {
-                    mostrarMensajeError(excepcion.getMessage());
-                } catch (SQLException excepcion) {
-                    mostrarMensajeError("No fue posible actualizar los datos del producto.");
-                }
-            } else {
-                mostrarMensajeError("Seleccione una categoria valida.");
-            }
-        } else {
+        if (productoSeleccionado == null) {
             mostrarMensajeError("Seleccione un producto de la tabla para modificarlo.");
+            return;
+        }
+        Categoria categoria = (Categoria) selectorCategoria.getSelectedItem();
+        if (categoria == null) {
+            mostrarMensajeError("Seleccione una categoria valida.");
+            return;
+        }
+        try {
+            BigDecimal precio = new BigDecimal(campoPrecio.getText().trim());
+            int minimo = Integer.parseInt(campoMinimo.getText().trim());
+
+            productoService.actualizarDatosProducto(
+                    usuarioActual,
+                    productoSeleccionado.getIdProducto(),
+                    campoNombre.getText(),
+                    campoDescripcion.getText(),
+                    precio,
+                    minimo,
+                    categoria.getIdCategoria());
+            completarOperacionExitosa("Producto actualizado correctamente.");
+        } catch (NumberFormatException excepcion) {
+            mostrarMensajeError("Ingrese valores numericos validos en precio y stock minimo.");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible actualizar los datos del producto.");
         }
     }
 
     private void desactivarProducto() {
-        if (productoSeleccionado != null) {
-            try {
-                productoService.desactivarProducto(usuarioActual, productoSeleccionado.getIdProducto());
-                completarOperacionExitosa("Producto desactivado correctamente.");
-            } catch (IllegalArgumentException | SecurityException excepcion) {
-                mostrarMensajeError(excepcion.getMessage());
-            } catch (SQLException excepcion) {
-                mostrarMensajeError("No fue posible desactivar el producto.");
-            }
-        } else {
+        if (productoSeleccionado == null) {
             mostrarMensajeError("Seleccione un producto de la tabla para desactivarlo.");
+            return;
+        }
+        try {
+            productoService.desactivarProducto(usuarioActual, productoSeleccionado.getIdProducto());
+            completarOperacionExitosa("Producto desactivado correctamente.");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible desactivar el producto.");
         }
     }
 
     private void activarProducto() {
-        if (productoSeleccionado != null) {
-            try {
-                productoService.activarProducto(usuarioActual, productoSeleccionado.getIdProducto());
-                completarOperacionExitosa("Producto reactivado correctamente.");
-            } catch (IllegalArgumentException | SecurityException excepcion) {
-                mostrarMensajeError(excepcion.getMessage());
-            } catch (SQLException excepcion) {
-                mostrarMensajeError("No fue posible reactivar el producto.");
-            }
-        } else {
+        if (productoSeleccionado == null) {
             mostrarMensajeError("Seleccione un producto de la tabla para activarlo.");
+            return;
+        }
+        try {
+            productoService.activarProducto(usuarioActual, productoSeleccionado.getIdProducto());
+            completarOperacionExitosa("Producto reactivado correctamente.");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible reactivar el producto.");
         }
     }
 
     private void registrarMovimiento() {
-        if (productoSeleccionado != null) {
-            try {
-                TipoMovimiento tipo = (TipoMovimiento) selectorTipoMovimiento.getSelectedItem();
-                int cantidad = Integer.parseInt(campoCantidadMovimiento.getText().trim());
-                productoService.registrarMovimientoInventario(
-                        usuarioActual,
-                        productoSeleccionado.getIdProducto(),
-                        tipo,
-                        cantidad,
-                        campoMotivoMovimiento.getText());
-                campoCantidadMovimiento.setText("");
-                campoMotivoMovimiento.setText("");
-                completarOperacionExitosa("Movimiento de inventario registrado correctamente.");
-            } catch (NumberFormatException excepcion) {
-                mostrarMensajeError("Ingrese una cantidad entera valida para el movimiento.");
-            } catch (IllegalArgumentException | SecurityException excepcion) {
-                mostrarMensajeError(excepcion.getMessage());
-            } catch (SQLException excepcion) {
-                mostrarMensajeError("No fue posible registrar el movimiento de inventario.");
-            }
-        } else {
+        if (productoSeleccionado == null) {
             mostrarMensajeError("Seleccione un producto de la tabla para ajustar su inventario.");
+            return;
+        }
+        try {
+            TipoMovimiento tipo = (TipoMovimiento) selectorTipoMovimiento.getSelectedItem();
+            int cantidad = Integer.parseInt(campoCantidadMovimiento.getText().trim());
+            productoService.registrarMovimientoInventario(
+                    usuarioActual,
+                    productoSeleccionado.getIdProducto(),
+                    tipo,
+                    cantidad,
+                    campoMotivoMovimiento.getText());
+            campoCantidadMovimiento.setText("");
+            campoMotivoMovimiento.setText("");
+            completarOperacionExitosa("Movimiento de inventario registrado correctamente.");
+        } catch (NumberFormatException excepcion) {
+            mostrarMensajeError("Ingrese una cantidad entera valida para el movimiento.");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible registrar el movimiento de inventario.");
         }
     }
 

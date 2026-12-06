@@ -154,13 +154,13 @@ public class PanelCategorias extends JPanel {
 
     private void cargarCategoriaSeleccionada() {
         int fila = tablaCategorias.getSelectedRow();
-        if (fila >= 0 && fila < categoriasMostradas.size()) {
-            categoriaSeleccionada = categoriasMostradas.get(fila);
-            campoNombre.setText(categoriaSeleccionada.getNombre());
-            campoDescripcion.setText(categoriaSeleccionada.getDescripcion());
-        } else {
+        if (fila < 0 || fila >= categoriasMostradas.size()) {
             categoriaSeleccionada = null;
+            return;
         }
+        categoriaSeleccionada = categoriasMostradas.get(fila);
+        campoNombre.setText(categoriaSeleccionada.getNombre());
+        campoDescripcion.setText(categoriaSeleccionada.getDescripcion());
     }
 
     private void registrarCategoria() {
@@ -178,36 +178,36 @@ public class PanelCategorias extends JPanel {
     }
 
     private void actualizarCategoria() {
-        if (categoriaSeleccionada != null) {
-            try {
-                categoriaService.actualizarCategoria(
-                        usuarioActual,
-                        categoriaSeleccionada.getIdCategoria(),
-                        campoNombre.getText(),
-                        campoDescripcion.getText());
-                completarOperacionExitosa("Categoria actualizada correctamente.");
-            } catch (IllegalArgumentException | SecurityException excepcion) {
-                mostrarMensajeError(excepcion.getMessage());
-            } catch (SQLException excepcion) {
-                mostrarMensajeError("No fue posible actualizar la categoria.");
-            }
-        } else {
+        if (categoriaSeleccionada == null) {
             mostrarMensajeError("Seleccione una categoria de la tabla para modificarla.");
+            return;
+        }
+        try {
+            categoriaService.actualizarCategoria(
+                    usuarioActual,
+                    categoriaSeleccionada.getIdCategoria(),
+                    campoNombre.getText(),
+                    campoDescripcion.getText());
+            completarOperacionExitosa("Categoria actualizada correctamente.");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible actualizar la categoria.");
         }
     }
 
     private void eliminarCategoria() {
-        if (categoriaSeleccionada != null) {
-            try {
-                categoriaService.eliminarCategoria(usuarioActual, categoriaSeleccionada.getIdCategoria());
-                completarOperacionExitosa("Categoria eliminada correctamente.");
-            } catch (IllegalArgumentException | SecurityException excepcion) {
-                mostrarMensajeError(excepcion.getMessage());
-            } catch (SQLException excepcion) {
-                mostrarMensajeError("No fue posible eliminar la categoria.");
-            }
-        } else {
+        if (categoriaSeleccionada == null) {
             mostrarMensajeError("Seleccione una categoria de la tabla para eliminarla.");
+            return;
+        }
+        try {
+            categoriaService.eliminarCategoria(usuarioActual, categoriaSeleccionada.getIdCategoria());
+            completarOperacionExitosa("Categoria eliminada correctamente.");
+        } catch (IllegalArgumentException | SecurityException excepcion) {
+            mostrarMensajeError(excepcion.getMessage());
+        } catch (SQLException excepcion) {
+            mostrarMensajeError("No fue posible eliminar la categoria.");
         }
     }
 
