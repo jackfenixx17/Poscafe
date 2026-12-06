@@ -6,6 +6,7 @@ import com.poscafe.servicio.UsuarioService;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.event.ActionListener;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -59,12 +60,7 @@ public class PanelGestionUsuarios extends JPanel {
         this.usuariosMostrados = new ArrayList<>();
 
         this.campoBusqueda = new JTextField(ANCHO_CAMPO_BUSQUEDA);
-        this.modeloTabla = new DefaultTableModel(COLUMNAS_TABLA, 0) {
-            @Override
-            public boolean isCellEditable(int fila, int columna) {
-                return false;
-            }
-        };
+        this.modeloTabla = crearModeloSoloLectura();
         this.tablaUsuarios = new JTable(modeloTabla);
         this.campoNombre = new JTextField();
         this.campoCorreo = new JTextField();
@@ -79,41 +75,45 @@ public class PanelGestionUsuarios extends JPanel {
         setLayout(new BorderLayout(ESPACIO_LAYOUT, ESPACIO_LAYOUT));
         setBorder(BorderFactory.createEmptyBorder(MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL));
 
-        // Panel de busqueda
-        JPanel panelBusqueda = new JPanel(new FlowLayout(FlowLayout.LEFT, ESPACIO_LAYOUT, 0));
-        JButton botonBuscar = new JButton("Buscar");
-        JButton botonTodos = new JButton("Mostrar todos");
-        botonBuscar.addActionListener(evento -> cargarUsuarios(campoBusqueda.getText()));
-        botonTodos.addActionListener(evento -> {
+        add(crearPanelBusqueda(), BorderLayout.NORTH);
+        add(crearPanelTabla(), BorderLayout.CENTER);
+        add(crearPanelFormulario(), BorderLayout.SOUTH);
+    }
+
+    private DefaultTableModel crearModeloSoloLectura() {
+        return new DefaultTableModel(COLUMNAS_TABLA, 0) {
+            @Override
+            public boolean isCellEditable(int fila, int columna) {
+                return false;
+            }
+        };
+    }
+
+    private JPanel crearPanelBusqueda() {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, ESPACIO_LAYOUT, 0));
+        panel.add(new JLabel("Buscar por nombre o correo:"));
+        panel.add(campoBusqueda);
+        panel.add(crearBoton("Buscar", evento -> cargarUsuarios(campoBusqueda.getText())));
+        panel.add(crearBoton("Mostrar todos", evento -> {
             campoBusqueda.setText("");
             cargarUsuarios("");
-        });
-        panelBusqueda.add(new JLabel("Buscar por nombre o correo:"));
-        panelBusqueda.add(campoBusqueda);
-        panelBusqueda.add(botonBuscar);
-        panelBusqueda.add(botonTodos);
+        }));
+        return panel;
+    }
 
-        // Tabla de usuarios
+    private JScrollPane crearPanelTabla() {
         tablaUsuarios.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tablaUsuarios.getSelectionModel().addListSelectionListener(evento -> {
             if (!evento.getValueIsAdjusting()) {
-                int fila = tablaUsuarios.getSelectedRow();
-                if (fila >= 0 && fila < usuariosMostrados.size()) {
-                    usuarioSeleccionado = usuariosMostrados.get(fila);
-                    campoNombre.setText(usuarioSeleccionado.getNombre());
-                    campoCorreo.setText(usuarioSeleccionado.getCorreoTexto());
-                    selectorRol.setSelectedItem(usuarioSeleccionado.getRol());
-                    campoContrasena.setText("");
-                } else {
-                    usuarioSeleccionado = null;
-                }
+                cargarUsuarioSeleccionado();
             }
         });
-        JScrollPane panelTabla = new JScrollPane(tablaUsuarios);
+        return new JScrollPane(tablaUsuarios);
+    }
 
-        // Formulario y botones
-        JPanel contenedorFormulario = new JPanel(new BorderLayout(ESPACIO_LAYOUT, ESPACIO_LAYOUT));
-        contenedorFormulario.setBorder(BorderFactory.createTitledBorder("Datos del usuario"));
+    private JPanel crearPanelFormulario() {
+        JPanel contenedor = new JPanel(new BorderLayout(ESPACIO_LAYOUT, ESPACIO_LAYOUT));
+        contenedor.setBorder(BorderFactory.createTitledBorder("Datos del usuario"));
 
         JPanel campos = new JPanel(new GridLayout(
                 FILAS_FORMULARIO, COLUMNAS_FORMULARIO, ESPACIO_LAYOUT, ESPACIO_VERTICAL_CAMPOS));
@@ -126,66 +126,68 @@ public class PanelGestionUsuarios extends JPanel {
         campos.add(new JLabel("Rol:"));
         campos.add(selectorRol);
 
+        contenedor.add(campos, BorderLayout.CENTER);
+        contenedor.add(crearPanelBotones(), BorderLayout.SOUTH);
+        return contenedor;
+    }
+
+    private JPanel crearPanelBotones() {
         JPanel botones = new JPanel(new FlowLayout(FlowLayout.RIGHT, ESPACIO_BOTONES, 0));
-        JButton botonRegistrar = new JButton("Registrar");
-        JButton botonGuardar = new JButton("Guardar cambios");
-        JButton botonContrasena = new JButton("Cambiar contrasena");
-        JButton botonDesactivar = new JButton("Desactivar");
-        JButton botonActivar = new JButton("Activar");
-        JButton botonLimpiar = new JButton("Limpiar");
+        botones.add(crearBoton("Registrar", evento -> registrarUsuario()));
+        botones.add(crearBoton("Guardar cambios", evento -> actualizarUsuario()));
+        botones.add(crearBoton("Cambiar contrasena", evento -> cambiarContrasena()));
+        botones.add(crearBoton("Desactivar", evento -> desactivarUsuario()));
+        botones.add(crearBoton("Activar", evento -> activarUsuario()));
+        botones.add(crearBoton("Limpiar", evento -> limpiarFormulario()));
+        return botones;
+    }
 
-        botonRegistrar.addActionListener(evento -> registrarUsuario());
-        botonGuardar.addActionListener(evento -> actualizarUsuario());
-        botonContrasena.addActionListener(evento -> cambiarContrasena());
-        botonDesactivar.addActionListener(evento -> desactivarUsuario());
-        botonActivar.addActionListener(evento -> activarUsuario());
-        botonLimpiar.addActionListener(evento -> limpiarFormulario());
-
-        botones.add(botonRegistrar);
-        botones.add(botonGuardar);
-        botones.add(botonContrasena);
-        botones.add(botonDesactivar);
-        botones.add(botonActivar);
-        botones.add(botonLimpiar);
-
-        contenedorFormulario.add(campos, BorderLayout.CENTER);
-        contenedorFormulario.add(botones, BorderLayout.SOUTH);
-
-        add(panelBusqueda, BorderLayout.NORTH);
-        add(panelTabla, BorderLayout.CENTER);
-        add(contenedorFormulario, BorderLayout.SOUTH);
+    private JButton crearBoton(String texto, ActionListener accion) {
+        JButton boton = new JButton(texto);
+        boton.addActionListener(accion);
+        return boton;
     }
 
     private void cargarUsuarios(String criterio) {
         try {
-            List<Usuario> resultado;
-            if (criterio == null || criterio.isBlank()) {
-                resultado = usuarioService.listarUsuarios(usuarioActual);
-            } else {
-                resultado = usuarioService.buscarUsuarios(usuarioActual, criterio);
-            }
-            usuariosMostrados.clear();
-            usuariosMostrados.addAll(resultado);
-            modeloTabla.setRowCount(0);
-
-            for (Usuario usuario : usuariosMostrados) {
-                String estado = usuario.isActivo() ? "Activo" : "Inactivo";
-                modeloTabla.addRow(new Object[]{
-                    usuario.getIdUsuario(),
-                    usuario.getNombre(),
-                    usuario.getCorreoTexto(),
-                    usuario.getRol().getNombreBD(),
-                    estado
-                });
-            }
+            List<Usuario> resultado = criterio == null || criterio.isBlank()
+                    ? usuarioService.listarUsuarios(usuarioActual)
+                    : usuarioService.buscarUsuarios(usuarioActual, criterio);
+            actualizarTabla(resultado);
         } catch (SecurityException excepcion) {
-            JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError(excepcion.getMessage());
         } catch (SQLException excepcion) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "No fue posible consultar los usuarios en la base de datos.",
-                    "Gestion de usuarios",
-                    JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError("No fue posible consultar los usuarios en la base de datos.");
+        }
+    }
+
+    private void actualizarTabla(List<Usuario> usuarios) {
+        usuariosMostrados.clear();
+        usuariosMostrados.addAll(usuarios);
+        modeloTabla.setRowCount(0);
+
+        for (Usuario usuario : usuariosMostrados) {
+            String estado = usuario.isActivo() ? "Activo" : "Inactivo";
+            modeloTabla.addRow(new Object[]{
+                usuario.getIdUsuario(),
+                usuario.getNombre(),
+                usuario.getCorreoTexto(),
+                usuario.getRol().getNombreBD(),
+                estado
+            });
+        }
+    }
+
+    private void cargarUsuarioSeleccionado() {
+        int fila = tablaUsuarios.getSelectedRow();
+        if (fila >= 0 && fila < usuariosMostrados.size()) {
+            usuarioSeleccionado = usuariosMostrados.get(fila);
+            campoNombre.setText(usuarioSeleccionado.getNombre());
+            campoCorreo.setText(usuarioSeleccionado.getCorreoTexto());
+            selectorRol.setSelectedItem(usuarioSeleccionado.getRol());
+            campoContrasena.setText("");
+        } else {
+            usuarioSeleccionado = null;
         }
     }
 
@@ -199,17 +201,11 @@ public class PanelGestionUsuarios extends JPanel {
                     campoCorreo.getText(),
                     new String(caracteres),
                     rol);
-            JOptionPane.showMessageDialog(this, "Usuario registrado correctamente.", "Gestion de usuarios", JOptionPane.INFORMATION_MESSAGE);
-            limpiarFormulario();
-            cargarUsuarios(campoBusqueda.getText());
+            completarOperacionExitosa("Usuario registrado correctamente.");
         } catch (IllegalArgumentException | SecurityException excepcion) {
-            JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError(excepcion.getMessage());
         } catch (SQLException excepcion) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "No fue posible registrar el usuario en la base de datos.",
-                    "Gestion de usuarios",
-                    JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError("No fue posible registrar el usuario en la base de datos.");
         } finally {
             Arrays.fill(caracteres, '\0');
         }
@@ -225,20 +221,14 @@ public class PanelGestionUsuarios extends JPanel {
                         campoNombre.getText(),
                         campoCorreo.getText(),
                         rol);
-                JOptionPane.showMessageDialog(this, "Datos del usuario actualizados correctamente.", "Gestion de usuarios", JOptionPane.INFORMATION_MESSAGE);
-                limpiarFormulario();
-                cargarUsuarios(campoBusqueda.getText());
+                completarOperacionExitosa("Datos del usuario actualizados correctamente.");
             } catch (IllegalArgumentException | SecurityException excepcion) {
-                JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
+                mostrarMensajeError(excepcion.getMessage());
             } catch (SQLException excepcion) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "No fue posible actualizar los datos del usuario.",
-                        "Gestion de usuarios",
-                        JOptionPane.ERROR_MESSAGE);
+                mostrarMensajeError("No fue posible actualizar los datos del usuario.");
             }
         } else {
-            JOptionPane.showMessageDialog(this, "Seleccione un usuario de la tabla para modificarlo.", "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError("Seleccione un usuario de la tabla para modificarlo.");
         }
     }
 
@@ -250,21 +240,17 @@ public class PanelGestionUsuarios extends JPanel {
                         usuarioActual,
                         usuarioSeleccionado.getIdUsuario(),
                         new String(caracteres));
-                JOptionPane.showMessageDialog(this, "Contrasena actualizada correctamente.", "Gestion de usuarios", JOptionPane.INFORMATION_MESSAGE);
+                mostrarMensajeInfo("Contrasena actualizada correctamente.");
                 campoContrasena.setText("");
             } catch (IllegalArgumentException | SecurityException excepcion) {
-                JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
+                mostrarMensajeError(excepcion.getMessage());
             } catch (SQLException excepcion) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "No fue posible actualizar la contrasena del usuario.",
-                        "Gestion de usuarios",
-                        JOptionPane.ERROR_MESSAGE);
+                mostrarMensajeError("No fue posible actualizar la contrasena del usuario.");
             } finally {
                 Arrays.fill(caracteres, '\0');
             }
         } else {
-            JOptionPane.showMessageDialog(this, "Seleccione un usuario de la tabla para cambiar su contrasena.", "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError("Seleccione un usuario de la tabla para cambiar su contrasena.");
         }
     }
 
@@ -272,20 +258,14 @@ public class PanelGestionUsuarios extends JPanel {
         if (usuarioSeleccionado != null) {
             try {
                 usuarioService.desactivarUsuario(usuarioActual, usuarioSeleccionado.getIdUsuario());
-                JOptionPane.showMessageDialog(this, "Usuario desactivado correctamente.", "Gestion de usuarios", JOptionPane.INFORMATION_MESSAGE);
-                limpiarFormulario();
-                cargarUsuarios(campoBusqueda.getText());
+                completarOperacionExitosa("Usuario desactivado correctamente.");
             } catch (IllegalArgumentException | SecurityException excepcion) {
-                JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
+                mostrarMensajeError(excepcion.getMessage());
             } catch (SQLException excepcion) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "No fue posible desactivar la cuenta del usuario.",
-                        "Gestion de usuarios",
-                        JOptionPane.ERROR_MESSAGE);
+                mostrarMensajeError("No fue posible desactivar la cuenta del usuario.");
             }
         } else {
-            JOptionPane.showMessageDialog(this, "Seleccione un usuario de la tabla para desactivarlo.", "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError("Seleccione un usuario de la tabla para desactivarlo.");
         }
     }
 
@@ -293,20 +273,14 @@ public class PanelGestionUsuarios extends JPanel {
         if (usuarioSeleccionado != null) {
             try {
                 usuarioService.activarUsuario(usuarioActual, usuarioSeleccionado.getIdUsuario());
-                JOptionPane.showMessageDialog(this, "Usuario reactivado correctamente.", "Gestion de usuarios", JOptionPane.INFORMATION_MESSAGE);
-                limpiarFormulario();
-                cargarUsuarios(campoBusqueda.getText());
+                completarOperacionExitosa("Usuario reactivado correctamente.");
             } catch (IllegalArgumentException | SecurityException excepcion) {
-                JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
+                mostrarMensajeError(excepcion.getMessage());
             } catch (SQLException excepcion) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "No fue posible reactivar la cuenta del usuario.",
-                        "Gestion de usuarios",
-                        JOptionPane.ERROR_MESSAGE);
+                mostrarMensajeError("No fue posible reactivar la cuenta del usuario.");
             }
         } else {
-            JOptionPane.showMessageDialog(this, "Seleccione un usuario de la tabla para activarlo.", "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError("Seleccione un usuario de la tabla para activarlo.");
         }
     }
 
@@ -317,5 +291,19 @@ public class PanelGestionUsuarios extends JPanel {
         campoCorreo.setText("");
         campoContrasena.setText("");
         selectorRol.setSelectedIndex(0);
+    }
+
+    private void completarOperacionExitosa(String mensaje) {
+        mostrarMensajeInfo(mensaje);
+        limpiarFormulario();
+        cargarUsuarios(campoBusqueda.getText());
+    }
+
+    private void mostrarMensajeInfo(String mensaje) {
+        JOptionPane.showMessageDialog(this, mensaje, "Gestion de usuarios", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void mostrarMensajeError(String mensaje) {
+        JOptionPane.showMessageDialog(this, mensaje, "Gestion de usuarios", JOptionPane.ERROR_MESSAGE);
     }
 }

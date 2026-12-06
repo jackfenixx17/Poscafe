@@ -48,12 +48,19 @@ public class LoginFrame extends JFrame {
         this.campoCorreo = new JTextField();
         this.campoContrasena = new JPasswordField();
 
+        configurarVentana();
+        inicializarComponentes();
+    }
+
+    private void configurarVentana() {
         setTitle("PosCafe - Inicio de sesion");
         setSize(ANCHO_VENTANA, ALTO_VENTANA);
         setResizable(false);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
+    }
 
+    private void inicializarComponentes() {
         JPanel contenedor = new JPanel(new BorderLayout(ESPACIO_CAMPOS, ESPACIO_VERTICAL));
         contenedor.setBorder(BorderFactory.createEmptyBorder(
                 MARGEN_INTERNO, MARGEN_INTERNO, MARGEN_INTERNO, MARGEN_INTERNO));
@@ -81,10 +88,7 @@ public class LoginFrame extends JFrame {
         try {
             Optional<Usuario> usuario = authService.iniciarSesion(campoCorreo.getText(), new String(caracteres));
             if (usuario.isPresent()) {
-                MenuPrincipalFrame menuPrincipal = new MenuPrincipalFrame(
-                        usuario.get(), authService, usuarioService, reporteService);
-                menuPrincipal.setVisible(true);
-                dispose();
+                abrirMenuPrincipal(usuario.get());
             } else {
                 JOptionPane.showMessageDialog(
                         this,
@@ -102,5 +106,12 @@ public class LoginFrame extends JFrame {
         } finally {
             Arrays.fill(caracteres, '\0');
         }
+    }
+
+    private void abrirMenuPrincipal(Usuario usuarioAutenticado) {
+        MenuPrincipalFrame menuPrincipal = new MenuPrincipalFrame(
+                usuarioAutenticado, authService, usuarioService, reporteService);
+        menuPrincipal.setVisible(true);
+        dispose();
     }
 }

@@ -63,12 +63,7 @@ public class PanelReportesVentas extends JPanel {
         this.etiquetaTotalVendido = new JLabel("Total vendido: $0.00");
         this.etiquetaTicketPromedio = new JLabel("Ticket promedio: $0.00");
         this.etiquetaRangoConsultado = new JLabel("Periodo consultado: -");
-        this.modeloProductos = new DefaultTableModel(COLUMNAS_PRODUCTOS, 0) {
-            @Override
-            public boolean isCellEditable(int fila, int columna) {
-                return false;
-            }
-        };
+        this.modeloProductos = crearModeloSoloLectura();
 
         inicializarComponentes();
         consultarPorPeriodo();
@@ -78,7 +73,29 @@ public class PanelReportesVentas extends JPanel {
         setLayout(new BorderLayout(ESPACIO_LAYOUT, ESPACIO_LAYOUT));
         setBorder(BorderFactory.createEmptyBorder(MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL));
 
-        // Filtros de consulta
+        JPanel panelSuperior = new JPanel(new BorderLayout(0, ESPACIO_LAYOUT));
+        panelSuperior.add(crearPanelFiltros(), BorderLayout.NORTH);
+        panelSuperior.add(crearPanelIndicadores(), BorderLayout.SOUTH);
+
+        JTable tablaProductos = new JTable(modeloProductos);
+        JScrollPane panelTabla = new JScrollPane(tablaProductos);
+        panelTabla.setBorder(BorderFactory.createTitledBorder("Productos mas vendidos del periodo"));
+
+        add(panelSuperior, BorderLayout.NORTH);
+        add(panelTabla, BorderLayout.CENTER);
+        add(etiquetaRangoConsultado, BorderLayout.SOUTH);
+    }
+
+    private DefaultTableModel crearModeloSoloLectura() {
+        return new DefaultTableModel(COLUMNAS_PRODUCTOS, 0) {
+            @Override
+            public boolean isCellEditable(int fila, int columna) {
+                return false;
+            }
+        };
+    }
+
+    private JPanel crearPanelFiltros() {
         JPanel filtros = new JPanel(new GridLayout(FILAS_FILTRO, 1, 0, ESPACIO_FILTROS));
         filtros.setBorder(BorderFactory.createTitledBorder("Filtros de consulta"));
 
@@ -100,26 +117,16 @@ public class PanelReportesVentas extends JPanel {
 
         filtros.add(filaPeriodo);
         filtros.add(filaRango);
+        return filtros;
+    }
 
-        // Indicadores del resumen
+    private JPanel crearPanelIndicadores() {
         JPanel indicadores = new JPanel(new GridLayout(1, COLUMNAS_RESUMEN, ESPACIO_LAYOUT, 0));
         indicadores.setBorder(BorderFactory.createTitledBorder("Resumen del periodo"));
         indicadores.add(etiquetaCantidadVentas);
         indicadores.add(etiquetaTotalVendido);
         indicadores.add(etiquetaTicketPromedio);
-
-        JPanel panelSuperior = new JPanel(new BorderLayout(0, ESPACIO_LAYOUT));
-        panelSuperior.add(filtros, BorderLayout.NORTH);
-        panelSuperior.add(indicadores, BorderLayout.SOUTH);
-
-        // Tabla de productos mas vendidos
-        JTable tablaProductos = new JTable(modeloProductos);
-        JScrollPane panelTabla = new JScrollPane(tablaProductos);
-        panelTabla.setBorder(BorderFactory.createTitledBorder("Productos mas vendidos del periodo"));
-
-        add(panelSuperior, BorderLayout.NORTH);
-        add(panelTabla, BorderLayout.CENTER);
-        add(etiquetaRangoConsultado, BorderLayout.SOUTH);
+        return indicadores;
     }
 
     private void consultarPorPeriodo() {
@@ -128,13 +135,9 @@ public class PanelReportesVentas extends JPanel {
             ResumenVentas resumen = reporteService.generarReportePorPeriodo(usuarioActual, periodo);
             mostrarResumen(resumen);
         } catch (IllegalArgumentException | SecurityException excepcion) {
-            JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Reportes de ventas", JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError(excepcion.getMessage());
         } catch (SQLException excepcion) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "No fue posible consultar el reporte de ventas en la base de datos.",
-                    "Reportes de ventas",
-                    JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError("No fue posible consultar el reporte de ventas en la base de datos.");
         }
     }
 
@@ -145,19 +148,11 @@ public class PanelReportesVentas extends JPanel {
             ResumenVentas resumen = reporteService.generarReportePorRango(usuarioActual, fechaInicio, fechaFin);
             mostrarResumen(resumen);
         } catch (DateTimeParseException excepcion) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Ingrese las fechas con el formato AAAA-MM-DD (por ejemplo, 2026-12-05).",
-                    "Reportes de ventas",
-                    JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError("Ingrese las fechas con el formato AAAA-MM-DD (por ejemplo, 2026-12-05).");
         } catch (IllegalArgumentException | SecurityException excepcion) {
-            JOptionPane.showMessageDialog(this, excepcion.getMessage(), "Reportes de ventas", JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError(excepcion.getMessage());
         } catch (SQLException excepcion) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "No fue posible consultar el reporte de ventas en la base de datos.",
-                    "Reportes de ventas",
-                    JOptionPane.ERROR_MESSAGE);
+            mostrarMensajeError("No fue posible consultar el reporte de ventas en la base de datos.");
         }
     }
 
@@ -178,5 +173,9 @@ public class PanelReportesVentas extends JPanel {
                 "$" + producto.getIngresosGenerados().toPlainString()
             });
         }
+    }
+
+    private void mostrarMensajeError(String mensaje) {
+        JOptionPane.showMessageDialog(this, mensaje, "Reportes de ventas", JOptionPane.ERROR_MESSAGE);
     }
 }
