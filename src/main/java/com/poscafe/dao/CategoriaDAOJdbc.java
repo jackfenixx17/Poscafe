@@ -15,11 +15,14 @@ import java.util.Optional;
  * Implementacion JDBC de {@link CategoriaDAO} conectada a MySQL.
  */
 public class CategoriaDAOJdbc implements CategoriaDAO {
+    private static final String CONSULTA_BASE =
+            "SELECT id_categoria, nombre, descripcion FROM categorias ";
+
     private final ConexionBD conexionBD;
 
     /**
      * Crea el DAO utilizando la conexión a la base de datos.
-
+     *
      * @param conexionBD proveedor de conexiones hacia MySQL
      * @throws IllegalArgumentException si {@code conexionBD} es nulo
      */
@@ -32,18 +35,14 @@ public class CategoriaDAOJdbc implements CategoriaDAO {
 
     @Override
     public List<Categoria> listarTodas() throws SQLException {
-        String sql = "SELECT id_categoria, nombre, descripcion FROM categorias ORDER BY nombre ASC";
+        String sql = CONSULTA_BASE + "ORDER BY nombre ASC";
         List<Categoria> categorias = new ArrayList<>();
 
         try (Connection conexion = conexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(sql);
              ResultSet resultado = sentencia.executeQuery()) {
             while (resultado.next()) {
-                Categoria categoria = new Categoria(
-                        resultado.getInt("id_categoria"),
-                        resultado.getString("nombre"),
-                        resultado.getString("descripcion"));
-                categorias.add(categoria);
+                categorias.add(mapearCategoria(resultado));
             }
         }
         return categorias;
@@ -51,18 +50,14 @@ public class CategoriaDAOJdbc implements CategoriaDAO {
 
     @Override
     public Optional<Categoria> buscarPorId(int idCategoria) throws SQLException {
-        String sql = "SELECT id_categoria, nombre, descripcion FROM categorias WHERE id_categoria = ?";
+        String sql = CONSULTA_BASE + "WHERE id_categoria = ?";
 
         try (Connection conexion = conexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setInt(1, idCategoria);
             try (ResultSet resultado = sentencia.executeQuery()) {
                 if (resultado.next()) {
-                    Categoria categoria = new Categoria(
-                            resultado.getInt("id_categoria"),
-                            resultado.getString("nombre"),
-                            resultado.getString("descripcion"));
-                    return Optional.of(categoria);
+                    return Optional.of(mapearCategoria(resultado));
                 }
             }
         }
@@ -71,18 +66,14 @@ public class CategoriaDAOJdbc implements CategoriaDAO {
 
     @Override
     public Optional<Categoria> buscarPorNombre(String nombre) throws SQLException {
-        String sql = "SELECT id_categoria, nombre, descripcion FROM categorias WHERE LOWER(nombre) = LOWER(?)";
+        String sql = CONSULTA_BASE + "WHERE LOWER(nombre) = LOWER(?)";
 
         try (Connection conexion = conexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setString(1, nombre.trim());
             try (ResultSet resultado = sentencia.executeQuery()) {
                 if (resultado.next()) {
-                    Categoria categoria = new Categoria(
-                            resultado.getInt("id_categoria"),
-                            resultado.getString("nombre"),
-                            resultado.getString("descripcion"));
-                    return Optional.of(categoria);
+                    return Optional.of(mapearCategoria(resultado));
                 }
             }
         }
@@ -96,7 +87,7 @@ public class CategoriaDAOJdbc implements CategoriaDAO {
         try (Connection conexion = conexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             sentencia.setString(1, categoria.getNombre());
-            sentencia.setString(2, categoria.getDescripcion().isEmpty() ? null : categoria.getDescripcion());
+            sentencia.setString(2, valorNuloSiVacio(categoria.getDescripcion()));
             sentencia.executeUpdate();
 
             try (ResultSet llaves = sentencia.getGeneratedKeys()) {
@@ -115,7 +106,7 @@ public class CategoriaDAOJdbc implements CategoriaDAO {
         try (Connection conexion = conexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setString(1, categoria.getNombre());
-            sentencia.setString(2, categoria.getDescripcion().isEmpty() ? null : categoria.getDescripcion());
+            sentencia.setString(2, valorNuloSiVacio(categoria.getDescripcion()));
             sentencia.setInt(3, categoria.getIdCategoria());
             return sentencia.executeUpdate() > 0;
         }
@@ -140,11 +131,19 @@ public class CategoriaDAOJdbc implements CategoriaDAO {
              PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setInt(1, idCategoria);
             try (ResultSet resultado = sentencia.executeQuery()) {
-                if (resultado.next()) {
-                    return resultado.getInt("total") > 0;
-                }
+                return resultado.next() && resultado.getInt("total") > 0;
             }
         }
-        return false;
+    }
+
+    private Categoria mapearCategoria(ResultSet resultado) throws SQLException {
+        return new Categoria(
+                resultado.getInt("id_categoria"),
+                resultado.getString("nombre"),
+                resultado.getString("descripcion"));
+    }
+
+    private String valorNuloSiVacio(String texto) {
+        return (texto == null || texto.isBlank()) ? null : texto.trim();
     }
 }
