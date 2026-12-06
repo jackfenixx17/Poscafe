@@ -146,7 +146,7 @@ public class Usuario {
     }
 
     /**
-     * Desactiva la cuenta sin eliminar su registro de la base de datos (corresponde al RF-02).
+     * Aplica la baja logica de la cuenta sin eliminar el registro historico (RF-02).
      */
     public void desactivar() {
         this.activo = false;
@@ -158,6 +158,15 @@ public class Usuario {
 
     public boolean esAdministrador() {
         return rol == RolUsuario.ADMINISTRADOR;
+    }
+
+    /**
+     * Indica si el usuario tiene rol de administrador y su cuenta se encuentra activa.
+     *
+     * @return {@code true} si es administrador activo; {@code false} en caso contrario
+     */
+    public boolean esAdministradorActivo() {
+        return activo && esAdministrador();
     }
 
     private void validarNombre(String nombrePorValidar) {
