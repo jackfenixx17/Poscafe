@@ -2,6 +2,8 @@ package com.poscafe.vista;
 
 import com.poscafe.modelo.Usuario;
 import com.poscafe.servicio.AuthService;
+import com.poscafe.servicio.CategoriaService;
+import com.poscafe.servicio.ProductoService;
 import com.poscafe.servicio.ReporteService;
 import com.poscafe.servicio.UsuarioService;
 import java.awt.BorderLayout;
@@ -18,14 +20,16 @@ import javax.swing.SwingConstants;
  * Ventana principal de PosCafe que habilita las pestanas segun el rol del usuario.
  */
 public class MenuPrincipalFrame extends JFrame {
-    private static final int ANCHO_VENTANA = 920;
-    private static final int ALTO_VENTANA = 620;
+    private static final int ANCHO_VENTANA = 960;
+    private static final int ALTO_VENTANA = 660;
     private static final int MARGEN_BARRA = 8;
 
     private final Usuario usuarioActual;
     private final AuthService authService;
     private final UsuarioService usuarioService;
     private final ReporteService reporteService;
+    private final CategoriaService categoriaService;
+    private final ProductoService productoService;
 
     /**
      * Crea el menu principal para el usuario que inicio sesion.
@@ -34,20 +38,31 @@ public class MenuPrincipalFrame extends JFrame {
      * @param authService servicio de autenticacion para reabrir el acceso al cerrar sesion
      * @param usuarioService servicio de gestion de usuarios
      * @param reporteService servicio de generacion de reportes
+     * @param categoriaService servicio de gestion de categorias
+     * @param productoService servicio de productos e inventario
      * @throws IllegalArgumentException si alguna dependencia es nula
      */
     public MenuPrincipalFrame(
             Usuario usuarioActual,
             AuthService authService,
             UsuarioService usuarioService,
-            ReporteService reporteService) {
-        if (usuarioActual == null || authService == null || usuarioService == null || reporteService == null) {
+            ReporteService reporteService,
+            CategoriaService categoriaService,
+            ProductoService productoService) {
+        if (usuarioActual == null
+                || authService == null
+                || usuarioService == null
+                || reporteService == null
+                || categoriaService == null
+                || productoService == null) {
             throw new IllegalArgumentException("Todas las dependencias del menu principal son obligatorias.");
         }
         this.usuarioActual = usuarioActual;
         this.authService = authService;
         this.usuarioService = usuarioService;
         this.reporteService = reporteService;
+        this.categoriaService = categoriaService;
+        this.productoService = productoService;
 
         configurarVentana();
         inicializarComponentes();
@@ -85,19 +100,27 @@ public class MenuPrincipalFrame extends JFrame {
 
     private JTabbedPane crearPanelPestanas() {
         JTabbedPane pestanas = new JTabbedPane();
+        PanelProductosInventario panelInventario = new PanelProductosInventario(
+                usuarioActual, productoService, categoriaService);
 
         // Las pestañas administrativas solo están disponibles para administradores (RNF-04).
         if (usuarioActual.esAdministrador()) {
             pestanas.addTab("Usuarios", new PanelGestionUsuarios(usuarioActual, usuarioService));
             pestanas.addTab("Reportes", new PanelReportesVentas(usuarioActual, reporteService));
+            pestanas.addTab("Categorias", new PanelCategorias(usuarioActual, categoriaService));
         }
 
         pestanas.addTab(
                 "Punto de venta",
                 crearPanelModuloPendiente("Modulo de Punto de Venta e Historial (integracion de equipo)."));
-        pestanas.addTab(
-                "Inventario",
-                crearPanelModuloPendiente("Modulo de Productos, Categorias e Inventario (integracion de equipo)."));
+        pestanas.addTab("Inventario", panelInventario);
+
+        // Recarga categorias y productos al cambiar a Inventario tras editar categorias.
+        pestanas.addChangeListener(evento -> {
+            if (pestanas.getSelectedComponent() == panelInventario) {
+                panelInventario.recargarCatalogo();
+            }
+        });
         return pestanas;
     }
 
@@ -109,7 +132,8 @@ public class MenuPrincipalFrame extends JFrame {
     }
 
     private void cerrarSesion() {
-        LoginFrame ventanaLogin = new LoginFrame(authService, usuarioService, reporteService);
+        LoginFrame ventanaLogin = new LoginFrame(
+                authService, usuarioService, reporteService, categoriaService, productoService);
         ventanaLogin.setVisible(true);
         dispose();
     }

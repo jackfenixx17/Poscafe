@@ -2,12 +2,18 @@ package com.poscafe;
 
 import com.poscafe.config.ConexionBD;
 import com.poscafe.config.ConfiguracionBD;
+import com.poscafe.dao.CategoriaDAO;
+import com.poscafe.dao.CategoriaDAOJdbc;
+import com.poscafe.dao.ProductoDAO;
+import com.poscafe.dao.ProductoDAOJdbc;
 import com.poscafe.dao.ReporteDAO;
 import com.poscafe.dao.ReporteDAOJdbc;
 import com.poscafe.dao.UsuarioDAO;
 import com.poscafe.dao.UsuarioDAOJdbc;
 import com.poscafe.seguridad.PasswordHasher;
 import com.poscafe.servicio.AuthService;
+import com.poscafe.servicio.CategoriaService;
+import com.poscafe.servicio.ProductoService;
 import com.poscafe.servicio.ReporteService;
 import com.poscafe.servicio.UsuarioService;
 import com.poscafe.vista.LoginFrame;
@@ -24,7 +30,7 @@ public final class App {
     }
 
     /**
-     * Inicializa la configuracion de base de datos, ensambla los servicios y abre la ventana de acceso.
+     * Configura la base de datos, inicializa los servicios y abre la ventana de acceso.
      *
      * @param args argumentos de linea de comandos
      */
@@ -39,12 +45,17 @@ public final class App {
 
                 UsuarioDAO usuarioDAO = new UsuarioDAOJdbc(conexionBD);
                 ReporteDAO reporteDAO = new ReporteDAOJdbc(conexionBD);
+                CategoriaDAO categoriaDAO = new CategoriaDAOJdbc(conexionBD);
+                ProductoDAO productoDAO = new ProductoDAOJdbc(conexionBD);
 
                 AuthService authService = new AuthService(usuarioDAO, passwordHasher);
                 UsuarioService usuarioService = new UsuarioService(usuarioDAO, passwordHasher);
                 ReporteService reporteService = new ReporteService(reporteDAO);
+                CategoriaService categoriaService = new CategoriaService(categoriaDAO);
+                ProductoService productoService = new ProductoService(productoDAO, categoriaDAO);
 
-                LoginFrame ventanaLogin = new LoginFrame(authService, usuarioService, reporteService);
+                LoginFrame ventanaLogin = new LoginFrame(
+                        authService, usuarioService, reporteService, categoriaService, productoService);
                 ventanaLogin.setVisible(true);
             } catch (IllegalStateException | IllegalArgumentException excepcion) {
                 JOptionPane.showMessageDialog(
