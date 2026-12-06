@@ -23,6 +23,14 @@ import javax.swing.JTextField;
  * Ventana de inicio de sesion para autenticar trabajadores de PosCafe (RF-01).
  */
 public class LoginFrame extends JFrame {
+    private static final int ANCHO_VENTANA = 380;
+    private static final int ALTO_VENTANA = 190;
+    private static final int MARGEN_INTERNO = 16;
+    private static final int ESPACIO_CAMPOS = 8;
+    private static final int ESPACIO_VERTICAL = 12;
+    private static final int FILAS_CAMPOS = 2;
+    private static final int COLUMNAS_CAMPOS = 2;
+
     private final AuthService authService;
     private final UsuarioService usuarioService;
     private final ReporteService reporteService;
@@ -41,15 +49,16 @@ public class LoginFrame extends JFrame {
         this.campoContrasena = new JPasswordField();
 
         setTitle("PosCafe - Inicio de sesion");
-        setSize(380, 190);
+        setSize(ANCHO_VENTANA, ALTO_VENTANA);
         setResizable(false);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        JPanel contenedor = new JPanel(new BorderLayout(8, 12));
-        contenedor.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        JPanel contenedor = new JPanel(new BorderLayout(ESPACIO_CAMPOS, ESPACIO_VERTICAL));
+        contenedor.setBorder(BorderFactory.createEmptyBorder(
+                MARGEN_INTERNO, MARGEN_INTERNO, MARGEN_INTERNO, MARGEN_INTERNO));
 
-        JPanel panelCampos = new JPanel(new GridLayout(2, 2, 8, 8));
+        JPanel panelCampos = new JPanel(new GridLayout(FILAS_CAMPOS, COLUMNAS_CAMPOS, ESPACIO_CAMPOS, ESPACIO_CAMPOS));
         panelCampos.add(new JLabel("Correo electronico:"));
         panelCampos.add(campoCorreo);
         panelCampos.add(new JLabel("Contrasena:"));

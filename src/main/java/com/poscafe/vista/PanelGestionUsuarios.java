@@ -27,6 +27,15 @@ import javax.swing.table.DefaultTableModel;
  * Panel grafico para registrar, consultar, modificar y desactivar usuarios (RF-02).
  */
 public class PanelGestionUsuarios extends JPanel {
+    private static final int MARGEN_PANEL = 12;
+    private static final int ESPACIO_LAYOUT = 10;
+    private static final int ESPACIO_VERTICAL_CAMPOS = 6;
+    private static final int ESPACIO_BOTONES = 8;
+    private static final int ANCHO_CAMPO_BUSQUEDA = 22;
+    private static final int FILAS_FORMULARIO = 4;
+    private static final int COLUMNAS_FORMULARIO = 2;
+    private static final String[] COLUMNAS_TABLA = {"ID", "Nombre", "Correo", "Rol", "Estado"};
+
     private final Usuario usuarioActual;
     private final UsuarioService usuarioService;
     private final List<Usuario> usuariosMostrados;
@@ -49,8 +58,8 @@ public class PanelGestionUsuarios extends JPanel {
         this.usuarioService = usuarioService;
         this.usuariosMostrados = new ArrayList<>();
 
-        this.campoBusqueda = new JTextField(22);
-        this.modeloTabla = new DefaultTableModel(new String[]{"ID", "Nombre", "Correo", "Rol", "Estado"}, 0) {
+        this.campoBusqueda = new JTextField(ANCHO_CAMPO_BUSQUEDA);
+        this.modeloTabla = new DefaultTableModel(COLUMNAS_TABLA, 0) {
             @Override
             public boolean isCellEditable(int fila, int columna) {
                 return false;
@@ -67,11 +76,11 @@ public class PanelGestionUsuarios extends JPanel {
     }
 
     private void inicializarComponentes() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        setLayout(new BorderLayout(ESPACIO_LAYOUT, ESPACIO_LAYOUT));
+        setBorder(BorderFactory.createEmptyBorder(MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL, MARGEN_PANEL));
 
         // Panel de busqueda
-        JPanel panelBusqueda = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel panelBusqueda = new JPanel(new FlowLayout(FlowLayout.LEFT, ESPACIO_LAYOUT, 0));
         JButton botonBuscar = new JButton("Buscar");
         JButton botonTodos = new JButton("Mostrar todos");
         botonBuscar.addActionListener(evento -> cargarUsuarios(campoBusqueda.getText()));
@@ -103,10 +112,11 @@ public class PanelGestionUsuarios extends JPanel {
         JScrollPane panelTabla = new JScrollPane(tablaUsuarios);
 
         // Formulario y botones
-        JPanel contenedorFormulario = new JPanel(new BorderLayout(10, 10));
+        JPanel contenedorFormulario = new JPanel(new BorderLayout(ESPACIO_LAYOUT, ESPACIO_LAYOUT));
         contenedorFormulario.setBorder(BorderFactory.createTitledBorder("Datos del usuario"));
 
-        JPanel campos = new JPanel(new GridLayout(4, 2, 10, 6));
+        JPanel campos = new JPanel(new GridLayout(
+                FILAS_FORMULARIO, COLUMNAS_FORMULARIO, ESPACIO_LAYOUT, ESPACIO_VERTICAL_CAMPOS));
         campos.add(new JLabel("Nombre completo:"));
         campos.add(campoNombre);
         campos.add(new JLabel("Correo electronico:"));
@@ -116,7 +126,7 @@ public class PanelGestionUsuarios extends JPanel {
         campos.add(new JLabel("Rol:"));
         campos.add(selectorRol);
 
-        JPanel botones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel botones = new JPanel(new FlowLayout(FlowLayout.RIGHT, ESPACIO_BOTONES, 0));
         JButton botonRegistrar = new JButton("Registrar");
         JButton botonGuardar = new JButton("Guardar cambios");
         JButton botonContrasena = new JButton("Cambiar contrasena");
