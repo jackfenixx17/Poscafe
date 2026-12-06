@@ -16,6 +16,13 @@ import java.util.Optional;
  * Implementacion JDBC de {@link ProductoDAO} para operar sobre productos e inventario en MySQL.
  */
 public class ProductoDAOJdbc implements ProductoDAO {
+    private static final String CONSULTA_BASE =
+            "SELECT p.id_producto, p.nombre, p.descripcion, p.precio, p.existencias, "
+                    + "p.existencias_minimas, p.id_categoria, c.nombre AS nombre_categoria, p.activo "
+                    + "FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id_categoria ";
+    private static final String SQL_ACTIVAR = "UPDATE productos SET activo = 1 WHERE id_producto = ?";
+    private static final String SQL_DESACTIVAR = "UPDATE productos SET activo = 0 WHERE id_producto = ?";
+
     private final ConexionBD conexionBD;
 
     /**
@@ -33,27 +40,14 @@ public class ProductoDAOJdbc implements ProductoDAO {
 
     @Override
     public List<Producto> listarTodos() throws SQLException {
-        String sql = "SELECT p.id_producto, p.nombre, p.descripcion, p.precio, p.existencias, "
-                + "p.existencias_minimas, p.id_categoria, c.nombre AS nombre_categoria, p.activo "
-                + "FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id_categoria "
-                + "ORDER BY p.nombre ASC";
+        String sql = CONSULTA_BASE + "ORDER BY p.nombre ASC";
         List<Producto> productos = new ArrayList<>();
 
         try (Connection conexion = conexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(sql);
              ResultSet resultado = sentencia.executeQuery()) {
             while (resultado.next()) {
-                Producto producto = new Producto(
-                        resultado.getInt("id_producto"),
-                        resultado.getString("nombre"),
-                        resultado.getString("descripcion"),
-                        resultado.getBigDecimal("precio"),
-                        resultado.getInt("existencias"),
-                        resultado.getInt("existencias_minimas"),
-                        resultado.getInt("id_categoria"),
-                        resultado.getString("nombre_categoria"),
-                        resultado.getBoolean("activo"));
-                productos.add(producto);
+                productos.add(mapearProducto(resultado));
             }
         }
         return productos;
@@ -61,9 +55,7 @@ public class ProductoDAOJdbc implements ProductoDAO {
 
     @Override
     public List<Producto> buscarPorTexto(String criterio) throws SQLException {
-        String sql = "SELECT p.id_producto, p.nombre, p.descripcion, p.precio, p.existencias, "
-                + "p.existencias_minimas, p.id_categoria, c.nombre AS nombre_categoria, p.activo "
-                + "FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id_categoria "
+        String sql = CONSULTA_BASE
                 + "WHERE LOWER(p.nombre) LIKE LOWER(?) OR LOWER(c.nombre) LIKE LOWER(?) "
                 + "ORDER BY p.nombre ASC";
         List<Producto> productos = new ArrayList<>();
@@ -75,17 +67,7 @@ public class ProductoDAOJdbc implements ProductoDAO {
             sentencia.setString(2, patron);
             try (ResultSet resultado = sentencia.executeQuery()) {
                 while (resultado.next()) {
-                    Producto producto = new Producto(
-                            resultado.getInt("id_producto"),
-                            resultado.getString("nombre"),
-                            resultado.getString("descripcion"),
-                            resultado.getBigDecimal("precio"),
-                            resultado.getInt("existencias"),
-                            resultado.getInt("existencias_minimas"),
-                            resultado.getInt("id_categoria"),
-                            resultado.getString("nombre_categoria"),
-                            resultado.getBoolean("activo"));
-                    productos.add(producto);
+                    productos.add(mapearProducto(resultado));
                 }
             }
         }
@@ -94,27 +76,14 @@ public class ProductoDAOJdbc implements ProductoDAO {
 
     @Override
     public Optional<Producto> buscarPorId(int idProducto) throws SQLException {
-        String sql = "SELECT p.id_producto, p.nombre, p.descripcion, p.precio, p.existencias, "
-                + "p.existencias_minimas, p.id_categoria, c.nombre AS nombre_categoria, p.activo "
-                + "FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id_categoria "
-                + "WHERE p.id_producto = ?";
+        String sql = CONSULTA_BASE + "WHERE p.id_producto = ?";
 
         try (Connection conexion = conexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setInt(1, idProducto);
             try (ResultSet resultado = sentencia.executeQuery()) {
                 if (resultado.next()) {
-                    Producto producto = new Producto(
-                            resultado.getInt("id_producto"),
-                            resultado.getString("nombre"),
-                            resultado.getString("descripcion"),
-                            resultado.getBigDecimal("precio"),
-                            resultado.getInt("existencias"),
-                            resultado.getInt("existencias_minimas"),
-                            resultado.getInt("id_categoria"),
-                            resultado.getString("nombre_categoria"),
-                            resultado.getBoolean("activo"));
-                    return Optional.of(producto);
+                    return Optional.of(mapearProducto(resultado));
                 }
             }
         }
@@ -123,27 +92,14 @@ public class ProductoDAOJdbc implements ProductoDAO {
 
     @Override
     public Optional<Producto> buscarPorNombre(String nombre) throws SQLException {
-        String sql = "SELECT p.id_producto, p.nombre, p.descripcion, p.precio, p.existencias, "
-                + "p.existencias_minimas, p.id_categoria, c.nombre AS nombre_categoria, p.activo "
-                + "FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id_categoria "
-                + "WHERE LOWER(p.nombre) = LOWER(?)";
+        String sql = CONSULTA_BASE + "WHERE LOWER(p.nombre) = LOWER(?)";
 
         try (Connection conexion = conexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setString(1, nombre.trim());
             try (ResultSet resultado = sentencia.executeQuery()) {
                 if (resultado.next()) {
-                    Producto producto = new Producto(
-                            resultado.getInt("id_producto"),
-                            resultado.getString("nombre"),
-                            resultado.getString("descripcion"),
-                            resultado.getBigDecimal("precio"),
-                            resultado.getInt("existencias"),
-                            resultado.getInt("existencias_minimas"),
-                            resultado.getInt("id_categoria"),
-                            resultado.getString("nombre_categoria"),
-                            resultado.getBoolean("activo"));
-                    return Optional.of(producto);
+                    return Optional.of(mapearProducto(resultado));
                 }
             }
         }
@@ -158,7 +114,7 @@ public class ProductoDAOJdbc implements ProductoDAO {
         try (Connection conexion = conexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             sentencia.setString(1, producto.getNombre());
-            sentencia.setString(2, producto.getDescripcion().isEmpty() ? null : producto.getDescripcion());
+            sentencia.setString(2, valorNuloSiVacio(producto.getDescripcion()));
             sentencia.setBigDecimal(3, producto.getPrecio());
             sentencia.setInt(4, producto.getExistencias());
             sentencia.setInt(5, producto.getExistenciasMinimas());
@@ -183,7 +139,7 @@ public class ProductoDAOJdbc implements ProductoDAO {
         try (Connection conexion = conexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setString(1, producto.getNombre());
-            sentencia.setString(2, producto.getDescripcion().isEmpty() ? null : producto.getDescripcion());
+            sentencia.setString(2, valorNuloSiVacio(producto.getDescripcion()));
             sentencia.setBigDecimal(3, producto.getPrecio());
             sentencia.setInt(4, producto.getExistenciasMinimas());
             sentencia.setInt(5, producto.getIdCategoria());
@@ -194,24 +150,12 @@ public class ProductoDAOJdbc implements ProductoDAO {
 
     @Override
     public boolean activar(int idProducto) throws SQLException {
-        String sql = "UPDATE productos SET activo = 1 WHERE id_producto = ?";
-
-        try (Connection conexion = conexionBD.obtenerConexion();
-             PreparedStatement sentencia = conexion.prepareStatement(sql)) {
-            sentencia.setInt(1, idProducto);
-            return sentencia.executeUpdate() > 0;
-        }
+        return ejecutarActualizacionPorId(SQL_ACTIVAR, idProducto);
     }
 
     @Override
     public boolean desactivar(int idProducto) throws SQLException {
-        String sql = "UPDATE productos SET activo = 0 WHERE id_producto = ?";
-
-        try (Connection conexion = conexionBD.obtenerConexion();
-             PreparedStatement sentencia = conexion.prepareStatement(sql)) {
-            sentencia.setInt(1, idProducto);
-            return sentencia.executeUpdate() > 0;
-        }
+        return ejecutarActualizacionPorId(SQL_DESACTIVAR, idProducto);
     }
 
     @Override
@@ -233,8 +177,7 @@ public class ProductoDAOJdbc implements ProductoDAO {
                  PreparedStatement sentenciaMovimiento = conexion.prepareStatement(sqlMovimiento)) {
                 sentenciaActualizar.setInt(1, cantidadNueva);
                 sentenciaActualizar.setInt(2, idProducto);
-                int filasActualizadas = sentenciaActualizar.executeUpdate();
-                if (filasActualizadas == 0) {
+                if (sentenciaActualizar.executeUpdate() == 0) {
                     conexion.rollback();
                     return false;
                 }
@@ -244,8 +187,7 @@ public class ProductoDAOJdbc implements ProductoDAO {
                 sentenciaMovimiento.setString(3, tipo.getNombreBD());
                 sentenciaMovimiento.setInt(4, cantidadAnterior);
                 sentenciaMovimiento.setInt(5, cantidadNueva);
-                String motivoLimpio = (motivo == null || motivo.isBlank()) ? null : motivo.trim();
-                sentenciaMovimiento.setString(6, motivoLimpio);
+                sentenciaMovimiento.setString(6, valorNuloSiVacio(motivo));
                 sentenciaMovimiento.executeUpdate();
 
                 conexion.commit();
@@ -257,5 +199,30 @@ public class ProductoDAOJdbc implements ProductoDAO {
                 conexion.setAutoCommit(true);
             }
         }
+    }
+
+    private boolean ejecutarActualizacionPorId(String sql, int idProducto) throws SQLException {
+        try (Connection conexion = conexionBD.obtenerConexion();
+             PreparedStatement sentencia = conexion.prepareStatement(sql)) {
+            sentencia.setInt(1, idProducto);
+            return sentencia.executeUpdate() > 0;
+        }
+    }
+
+    private Producto mapearProducto(ResultSet resultado) throws SQLException {
+        return new Producto(
+                resultado.getInt("id_producto"),
+                resultado.getString("nombre"),
+                resultado.getString("descripcion"),
+                resultado.getBigDecimal("precio"),
+                resultado.getInt("existencias"),
+                resultado.getInt("existencias_minimas"),
+                resultado.getInt("id_categoria"),
+                resultado.getString("nombre_categoria"),
+                resultado.getBoolean("activo"));
+    }
+
+    private String valorNuloSiVacio(String texto) {
+        return (texto == null || texto.isBlank()) ? null : texto.trim();
     }
 }
