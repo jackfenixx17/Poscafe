@@ -240,60 +240,60 @@ public class PanelPuntoVenta extends JPanel {
 
     private void agregarProductoAOrden() {
         int indice = selectorProducto.getSelectedIndex();
-        if (indice >= 0 && indice < productosDisponibles.size()) {
-            try {
-                int cantidad = Integer.parseInt(campoCantidad.getText().trim());
-                if (cantidad <= 0) {
-                    mostrarMensajeError(TITULO_PUNTO_VENTA, "La cantidad debe ser mayor que cero.");
-                    return;
-                }
-
-                Producto producto = productosDisponibles.get(indice);
-                int indiceExistente = buscarEnCarrito(producto.getIdProducto());
-                int cantidadTotal = (indiceExistente >= 0)
-                        ? carrito.get(indiceExistente).getCantidad() + cantidad
-                        : cantidad;
-
-                if (cantidadTotal > producto.getExistencias()) {
-                    mostrarMensajeError(
-                            TITULO_PUNTO_VENTA,
-                            "Existencias insuficientes para '" + producto.getNombre()
-                                    + "'. Disponibles: " + producto.getExistencias() + ".");
-                    return;
-                }
-
-                DetalleVenta renglon = new DetalleVenta(
-                        producto.getIdProducto(),
-                        producto.getNombre(),
-                        cantidadTotal,
-                        producto.getPrecio());
-
-                if (indiceExistente >= 0) {
-                    carrito.set(indiceExistente, renglon);
-                } else {
-                    carrito.add(renglon);
-                }
-
-                campoCantidad.setText(CANTIDAD_PREDETERMINADA);
-                actualizarTablaCarrito();
-            } catch (NumberFormatException excepcion) {
-                mostrarMensajeError(TITULO_PUNTO_VENTA, "Ingrese una cantidad entera valida.");
-            } catch (IllegalArgumentException excepcion) {
-                mostrarMensajeError(TITULO_PUNTO_VENTA, excepcion.getMessage());
-            }
-        } else {
+        if (indice < 0 || indice >= productosDisponibles.size()) {
             mostrarMensajeError(TITULO_PUNTO_VENTA, "No hay productos disponibles seleccionados.");
+            return;
+        }
+        try {
+            int cantidad = Integer.parseInt(campoCantidad.getText().trim());
+            if (cantidad <= 0) {
+                mostrarMensajeError(TITULO_PUNTO_VENTA, "La cantidad debe ser mayor que cero.");
+                return;
+            }
+
+            Producto producto = productosDisponibles.get(indice);
+            int indiceExistente = buscarEnCarrito(producto.getIdProducto());
+            int cantidadTotal = (indiceExistente >= 0)
+                    ? carrito.get(indiceExistente).getCantidad() + cantidad
+                    : cantidad;
+
+            if (cantidadTotal > producto.getExistencias()) {
+                mostrarMensajeError(
+                        TITULO_PUNTO_VENTA,
+                        "Existencias insuficientes para '" + producto.getNombre()
+                                + "'. Disponibles: " + producto.getExistencias() + ".");
+                return;
+            }
+
+            DetalleVenta renglon = new DetalleVenta(
+                    producto.getIdProducto(),
+                    producto.getNombre(),
+                    cantidadTotal,
+                    producto.getPrecio());
+
+            if (indiceExistente >= 0) {
+                carrito.set(indiceExistente, renglon);
+            } else {
+                carrito.add(renglon);
+            }
+
+            campoCantidad.setText(CANTIDAD_PREDETERMINADA);
+            actualizarTablaCarrito();
+        } catch (NumberFormatException excepcion) {
+            mostrarMensajeError(TITULO_PUNTO_VENTA, "Ingrese una cantidad entera valida.");
+        } catch (IllegalArgumentException excepcion) {
+            mostrarMensajeError(TITULO_PUNTO_VENTA, excepcion.getMessage());
         }
     }
 
     private void quitarProductoDeOrden() {
         int fila = tablaCarrito.getSelectedRow();
-        if (fila >= 0 && fila < carrito.size()) {
-            carrito.remove(fila);
-            actualizarTablaCarrito();
-        } else {
+        if (fila < 0 || fila >= carrito.size()) {
             mostrarMensajeError(TITULO_PUNTO_VENTA, "Seleccione un producto de la orden para quitarlo.");
+            return;
         }
+        carrito.remove(fila);
+        actualizarTablaCarrito();
     }
 
     private void vaciarOrden() {
@@ -302,24 +302,24 @@ public class PanelPuntoVenta extends JPanel {
     }
 
     private void confirmarVenta() {
-        if (!carrito.isEmpty()) {
-            try {
-                MetodoPago metodoPago = (MetodoPago) selectorMetodoPago.getSelectedItem();
-                Venta registrada = ventaService.registrarVenta(usuarioActual, metodoPago, carrito);
-                mostrarMensajeInfo(TITULO_PUNTO_VENTA, construirMensajeVentaRegistrada(registrada));
-                carrito.clear();
-                actualizarTablaCarrito();
-                recargarDatos();
-            } catch (IllegalArgumentException | IllegalStateException | SecurityException excepcion) {
-                mostrarMensajeError(TITULO_PUNTO_VENTA, excepcion.getMessage());
-                cargarProductosDisponibles();
-            } catch (SQLException excepcion) {
-                mostrarMensajeError(
-                        TITULO_PUNTO_VENTA,
-                        "No fue posible registrar la venta en la base de datos.");
-            }
-        } else {
+        if (carrito.isEmpty()) {
             mostrarMensajeError(TITULO_PUNTO_VENTA, "Agregue al menos un producto antes de confirmar la venta.");
+            return;
+        }
+        try {
+            MetodoPago metodoPago = (MetodoPago) selectorMetodoPago.getSelectedItem();
+            Venta registrada = ventaService.registrarVenta(usuarioActual, metodoPago, carrito);
+            mostrarMensajeInfo(TITULO_PUNTO_VENTA, construirMensajeVentaRegistrada(registrada));
+            carrito.clear();
+            actualizarTablaCarrito();
+            recargarDatos();
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException excepcion) {
+            mostrarMensajeError(TITULO_PUNTO_VENTA, excepcion.getMessage());
+            cargarProductosDisponibles();
+        } catch (SQLException excepcion) {
+            mostrarMensajeError(
+                    TITULO_PUNTO_VENTA,
+                    "No fue posible registrar la venta en la base de datos.");
         }
     }
 
