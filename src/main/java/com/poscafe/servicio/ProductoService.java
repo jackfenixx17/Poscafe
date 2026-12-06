@@ -14,6 +14,8 @@ import java.util.Optional;
  * Contiene las operaciones para gestionar productos e inventario. (corresponde a RF-04, RF-05).
  */
 public class ProductoService {
+    private static final int LONGITUD_MAXIMA_MOTIVO = 100;
+
     private final ProductoDAO productoDAO;
     private final CategoriaDAO categoriaDAO;
 
@@ -44,9 +46,7 @@ public class ProductoService {
      * @throws SQLException si ocurre un error al consultar la base de datos
      */
     public List<Producto> listarProductos(Usuario solicitante) throws SQLException {
-        if (solicitante == null || !solicitante.isActivo()) {
-            throw new SecurityException("Solo un usuario activo puede consultar el inventario.");
-        }
+        validarUsuarioActivo(solicitante);
         return productoDAO.listarTodos();
     }
 
@@ -60,9 +60,7 @@ public class ProductoService {
      * @throws SQLException si ocurre un error al consultar la base de datos
      */
     public List<Producto> buscarProductos(Usuario solicitante, String criterio) throws SQLException {
-        if (solicitante == null || !solicitante.isActivo()) {
-            throw new SecurityException("Solo un usuario activo puede consultar el inventario.");
-        }
+        validarUsuarioActivo(solicitante);
         if (criterio == null || criterio.isBlank()) {
             return productoDAO.listarTodos();
         }
@@ -92,16 +90,12 @@ public class ProductoService {
             int existencias,
             int existenciasMinimas,
             int idCategoria) throws SQLException {
-        if (solicitante == null || !solicitante.esAdministradorActivo()) {
-            throw new SecurityException("Solo un administrador activo puede administrar productos.");
-        }
+        validarPermisoAdministrador(solicitante);
 
         Producto nuevoProducto = new Producto(
                 nombre, descripcion, precio, existencias, existenciasMinimas, idCategoria);
 
-        if (categoriaDAO.buscarPorId(idCategoria).isEmpty()) {
-            throw new IllegalArgumentException("La categoria seleccionada no existe.");
-        }
+        validarCategoriaExistente(idCategoria);
         if (productoDAO.buscarPorNombre(nuevoProducto.getNombre()).isPresent()) {
             throw new IllegalArgumentException("Ya existe un producto registrado con ese nombre.");
         }
@@ -131,32 +125,16 @@ public class ProductoService {
             BigDecimal precio,
             int existenciasMinimas,
             int idCategoria) throws SQLException {
-        if (solicitante == null || !solicitante.esAdministradorActivo()) {
-            throw new SecurityException("Solo un administrador activo puede administrar productos.");
-        }
-        if (idProducto <= 0) {
-            throw new IllegalArgumentException("El identificador del producto debe ser mayor que cero.");
-        }
+        validarPermisoAdministrador(solicitante);
+        Producto existente = obtenerProductoObligatorio(idProducto);
+        validarCategoriaExistente(idCategoria);
 
-        Optional<Producto> encontrado = productoDAO.buscarPorId(idProducto);
-        if (encontrado.isEmpty()) {
-            throw new IllegalArgumentException("No se encontro el producto solicitado.");
-        }
-        if (categoriaDAO.buscarPorId(idCategoria).isEmpty()) {
-            throw new IllegalArgumentException("La categoria seleccionada no existe.");
-        }
-
-        Producto existente = encontrado.get();
         existente.setNombre(nombre);
         existente.setDescripcion(descripcion);
         existente.setPrecio(precio);
         existente.setExistenciasMinimas(existenciasMinimas);
         existente.setIdCategoria(idCategoria);
-
-        Optional<Producto> duplicado = productoDAO.buscarPorNombre(existente.getNombre());
-        if (duplicado.isPresent() && duplicado.get().getIdProducto() != idProducto) {
-            throw new IllegalArgumentException("Ya existe otro producto registrado con ese nombre.");
-        }
+        validarNombreDisponibleParaActualizacion(existente.getNombre(), idProducto);
 
         productoDAO.actualizarDatos(existente);
         return existente;
@@ -172,18 +150,9 @@ public class ProductoService {
      * @throws SQLException si ocurre un error al actualizar el estado
      */
     public void desactivarProducto(Usuario solicitante, int idProducto) throws SQLException {
-        if (solicitante == null || !solicitante.esAdministradorActivo()) {
-            throw new SecurityException("Solo un administrador activo puede administrar productos.");
-        }
-        if (idProducto <= 0) {
-            throw new IllegalArgumentException("El identificador del producto debe ser mayor que cero.");
-        }
-
-        Optional<Producto> encontrado = productoDAO.buscarPorId(idProducto);
-        if (encontrado.isEmpty()) {
-            throw new IllegalArgumentException("No se encontro el producto solicitado.");
-        }
-        if (!encontrado.get().isActivo()) {
+        validarPermisoAdministrador(solicitante);
+        Producto existente = obtenerProductoObligatorio(idProducto);
+        if (!existente.isActivo()) {
             throw new IllegalArgumentException("El producto seleccionado ya se encuentra inactivo.");
         }
         productoDAO.desactivar(idProducto);
@@ -199,18 +168,9 @@ public class ProductoService {
      * @throws SQLException si ocurre un error al actualizar el estado
      */
     public void activarProducto(Usuario solicitante, int idProducto) throws SQLException {
-        if (solicitante == null || !solicitante.esAdministradorActivo()) {
-            throw new SecurityException("Solo un administrador activo puede administrar productos.");
-        }
-        if (idProducto <= 0) {
-            throw new IllegalArgumentException("El identificador del producto debe ser mayor que cero.");
-        }
-
-        Optional<Producto> encontrado = productoDAO.buscarPorId(idProducto);
-        if (encontrado.isEmpty()) {
-            throw new IllegalArgumentException("No se encontro el producto solicitado.");
-        }
-        if (encontrado.get().isActivo()) {
+        validarPermisoAdministrador(solicitante);
+        Producto existente = obtenerProductoObligatorio(idProducto);
+        if (existente.isActivo()) {
             throw new IllegalArgumentException("El producto seleccionado ya se encuentra activo.");
         }
         productoDAO.activar(idProducto);
@@ -234,49 +194,15 @@ public class ProductoService {
             TipoMovimiento tipo,
             int cantidad,
             String motivo) throws SQLException {
-        if (solicitante == null || !solicitante.esAdministradorActivo()) {
-            throw new SecurityException("Solo un administrador activo puede ajustar el inventario.");
-        }
-        if (idProducto <= 0) {
-            throw new IllegalArgumentException("El identificador del producto debe ser mayor que cero.");
-        }
+        validarPermisoAdministrador(solicitante);
         if (tipo == null) {
             throw new IllegalArgumentException("Debe seleccionar un tipo de movimiento.");
         }
-        if (motivo != null && motivo.trim().length() > 100) {
-            throw new IllegalArgumentException("El motivo del movimiento excede los 100 caracteres.");
-        }
+        validarMotivo(motivo);
 
-        Optional<Producto> encontrado = productoDAO.buscarPorId(idProducto);
-        if (encontrado.isEmpty()) {
-            throw new IllegalArgumentException("No se encontro el producto solicitado.");
-        }
-
-        Producto producto = encontrado.get();
+        Producto producto = obtenerProductoObligatorio(idProducto);
         int cantidadAnterior = producto.getExistencias();
-        int cantidadNueva;
-
-        if (tipo == TipoMovimiento.ENTRADA) {
-            if (cantidad <= 0) {
-                throw new IllegalArgumentException("La cantidad de entrada debe ser mayor que cero.");
-            }
-            cantidadNueva = cantidadAnterior + cantidad;
-        } else if (tipo == TipoMovimiento.MERMA) {
-            if (cantidad <= 0) {
-                throw new IllegalArgumentException("La cantidad de merma debe ser mayor que cero.");
-            }
-            if (cantidad > cantidadAnterior) {
-                throw new IllegalArgumentException("La merma no puede superar las existencias actuales.");
-            }
-            cantidadNueva = cantidadAnterior - cantidad;
-        } else if (tipo == TipoMovimiento.AJUSTE) {
-            if (cantidad < 0) {
-                throw new IllegalArgumentException("Las existencias del ajuste no pueden ser negativas.");
-            }
-            cantidadNueva = cantidad;
-        } else {
-            throw new IllegalArgumentException("Tipo de movimiento no soportado.");
-        }
+        int cantidadNueva = calcularNuevasExistencias(tipo, cantidadAnterior, cantidad);
 
         productoDAO.registrarMovimientoInventario(
                 idProducto,
@@ -285,5 +211,75 @@ public class ProductoService {
                 cantidadAnterior,
                 cantidadNueva,
                 motivo);
+    }
+
+    private void validarUsuarioActivo(Usuario solicitante) {
+        if (solicitante == null || !solicitante.isActivo()) {
+            throw new SecurityException("Solo un usuario activo puede consultar el inventario.");
+        }
+    }
+
+    private void validarPermisoAdministrador(Usuario solicitante) {
+        if (solicitante == null || !solicitante.esAdministradorActivo()) {
+            throw new SecurityException("Solo un administrador activo puede administrar productos e inventario.");
+        }
+    }
+
+    private Producto obtenerProductoObligatorio(int idProducto) throws SQLException {
+        if (idProducto <= 0) {
+            throw new IllegalArgumentException("El identificador del producto debe ser mayor que cero.");
+        }
+        Optional<Producto> producto = productoDAO.buscarPorId(idProducto);
+        if (producto.isEmpty()) {
+            throw new IllegalArgumentException("No se encontro el producto solicitado.");
+        }
+        return producto.get();
+    }
+
+    private void validarCategoriaExistente(int idCategoria) throws SQLException {
+        if (categoriaDAO.buscarPorId(idCategoria).isEmpty()) {
+            throw new IllegalArgumentException("La categoria seleccionada no existe.");
+        }
+    }
+
+    private void validarNombreDisponibleParaActualizacion(String nombre, int idProductoActual) throws SQLException {
+        Optional<Producto> duplicado = productoDAO.buscarPorNombre(nombre);
+        if (duplicado.isPresent() && duplicado.get().getIdProducto() != idProductoActual) {
+            throw new IllegalArgumentException("Ya existe otro producto registrado con ese nombre.");
+        }
+    }
+
+    private void validarMotivo(String motivo) {
+        if (motivo != null && motivo.trim().length() > LONGITUD_MAXIMA_MOTIVO) {
+            throw new IllegalArgumentException(
+                    "El motivo del movimiento excede los " + LONGITUD_MAXIMA_MOTIVO + " caracteres.");
+        }
+    }
+
+    private int calcularNuevasExistencias(TipoMovimiento tipo, int cantidadAnterior, int cantidad) {
+        return switch (tipo) {
+            case ENTRADA -> {
+                if (cantidad <= 0) {
+                    throw new IllegalArgumentException("La cantidad de entrada debe ser mayor que cero.");
+                }
+                yield cantidadAnterior + cantidad;
+            }
+            case MERMA -> {
+                if (cantidad <= 0) {
+                    throw new IllegalArgumentException("La cantidad de merma debe ser mayor que cero.");
+                }
+                if (cantidad > cantidadAnterior) {
+                    throw new IllegalArgumentException("La merma no puede superar las existencias actuales.");
+                }
+                yield cantidadAnterior - cantidad;
+            }
+            case AJUSTE -> {
+                if (cantidad < 0) {
+                    throw new IllegalArgumentException("Las existencias del ajuste no pueden ser negativas.");
+                }
+                yield cantidad;
+            }
+            default -> throw new IllegalArgumentException("Tipo de movimiento no soportado.");
+        };
     }
 }

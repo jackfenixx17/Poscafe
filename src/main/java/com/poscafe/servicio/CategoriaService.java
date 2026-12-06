@@ -35,9 +35,7 @@ public class CategoriaService {
      * @throws SQLException si ocurre un error al consultar la base de datos
      */
     public List<Categoria> listarCategorias(Usuario solicitante) throws SQLException {
-        if (solicitante == null || !solicitante.isActivo()) {
-            throw new SecurityException("Solo un usuario activo puede consultar categorias.");
-        }
+        validarUsuarioActivo(solicitante);
         return categoriaDAO.listarTodas();
     }
 
@@ -53,9 +51,7 @@ public class CategoriaService {
      * @throws SQLException si ocurre un error al persistir en base de datos
      */
     public Categoria registrarCategoria(Usuario solicitante, String nombre, String descripcion) throws SQLException {
-        if (solicitante == null || !solicitante.esAdministradorActivo()) {
-            throw new SecurityException("Solo un administrador activo puede administrar categorias.");
-        }
+        validarPermisoAdministrador(solicitante);
 
         Categoria nuevaCategoria = new Categoria(nombre, descripcion);
         if (categoriaDAO.buscarPorNombre(nuevaCategoria.getNombre()).isPresent()) {
@@ -81,26 +77,12 @@ public class CategoriaService {
             int idCategoria,
             String nombre,
             String descripcion) throws SQLException {
-        if (solicitante == null || !solicitante.esAdministradorActivo()) {
-            throw new SecurityException("Solo un administrador activo puede administrar categorias.");
-        }
-        if (idCategoria <= 0) {
-            throw new IllegalArgumentException("El identificador de la categoria debe ser mayor que cero.");
-        }
+        validarPermisoAdministrador(solicitante);
+        Categoria existente = obtenerCategoriaObligatoria(idCategoria);
 
-        Optional<Categoria> encontrada = categoriaDAO.buscarPorId(idCategoria);
-        if (encontrada.isEmpty()) {
-            throw new IllegalArgumentException("No se encontro la categoria solicitada.");
-        }
-
-        Categoria existente = encontrada.get();
         existente.setNombre(nombre);
         existente.setDescripcion(descripcion);
-
-        Optional<Categoria> duplicada = categoriaDAO.buscarPorNombre(existente.getNombre());
-        if (duplicada.isPresent() && duplicada.get().getIdCategoria() != idCategoria) {
-            throw new IllegalArgumentException("Ya existe otra categoria registrada con ese nombre.");
-        }
+        validarNombreDisponibleParaActualizacion(existente.getNombre(), idCategoria);
 
         categoriaDAO.actualizar(existente);
         return existente;
@@ -116,17 +98,8 @@ public class CategoriaService {
      * @throws SQLException si ocurre un error al eliminar en base de datos
      */
     public void eliminarCategoria(Usuario solicitante, int idCategoria) throws SQLException {
-        if (solicitante == null || !solicitante.esAdministradorActivo()) {
-            throw new SecurityException("Solo un administrador activo puede administrar categorias.");
-        }
-        if (idCategoria <= 0) {
-            throw new IllegalArgumentException("El identificador de la categoria debe ser mayor que cero.");
-        }
-
-        Optional<Categoria> encontrada = categoriaDAO.buscarPorId(idCategoria);
-        if (encontrada.isEmpty()) {
-            throw new IllegalArgumentException("No se encontro la categoria solicitada.");
-        }
+        validarPermisoAdministrador(solicitante);
+        obtenerCategoriaObligatoria(idCategoria);
 
         // No permite eliminar la categoría si tiene productos asociados.
         if (categoriaDAO.tieneProductosAsociados(idCategoria)) {
@@ -134,5 +107,35 @@ public class CategoriaService {
                     "No se puede eliminar la categoria porque tiene productos asociados.");
         }
         categoriaDAO.eliminar(idCategoria);
+    }
+
+    private void validarUsuarioActivo(Usuario solicitante) {
+        if (solicitante == null || !solicitante.isActivo()) {
+            throw new SecurityException("Solo un usuario activo puede consultar categorias.");
+        }
+    }
+
+    private void validarPermisoAdministrador(Usuario solicitante) {
+        if (solicitante == null || !solicitante.esAdministradorActivo()) {
+            throw new SecurityException("Solo un administrador activo puede administrar categorias.");
+        }
+    }
+
+    private Categoria obtenerCategoriaObligatoria(int idCategoria) throws SQLException {
+        if (idCategoria <= 0) {
+            throw new IllegalArgumentException("El identificador de la categoria debe ser mayor que cero.");
+        }
+        Optional<Categoria> categoria = categoriaDAO.buscarPorId(idCategoria);
+        if (categoria.isEmpty()) {
+            throw new IllegalArgumentException("No se encontro la categoria solicitada.");
+        }
+        return categoria.get();
+    }
+
+    private void validarNombreDisponibleParaActualizacion(String nombre, int idCategoriaActual) throws SQLException {
+        Optional<Categoria> duplicada = categoriaDAO.buscarPorNombre(nombre);
+        if (duplicada.isPresent() && duplicada.get().getIdCategoria() != idCategoriaActual) {
+            throw new IllegalArgumentException("Ya existe otra categoria registrada con ese nombre.");
+        }
     }
 }
