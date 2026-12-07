@@ -3,18 +3,23 @@ Manual tecnico y de ejecucion - PosCafe
 1. Requisitos previos
 - Java JDK 17 o superior
 - Apache Maven 3.8 o superior
-- Docker Desktop
+- Docker Desktop (en ejecucion)
 
 2. Base de datos en Docker
+Nota: Asegurese de que el puerto 3306 este libre (si tiene MySQL local o XAMPP activo, detengalo antes de continuar).
+
 Desde la carpeta raiz del proyecto ejecutar:
     docker compose up -d
 
-Al iniciar por primera vez, MySQL ejecuta los scripts de la carpeta db/:
-- db/01_estructura.sql (creacion de tablas y restricciones)
-- db/02_datos_iniciales.sql (roles, metodos de pago y cuenta base de administrador)
+Al iniciar por primera vez, MySQL 8.0 ejecuta automaticamente los scripts de la carpeta db/:
+- db/01_estructura.sql (creacion de las 8 tablas, llaves foraneas, restricciones e indices)
+- db/02_datos_iniciales.sql (roles Administrador y Cajero, metodos de pago y cuenta base de administrador)
 
-Para comprobar que el contenedor esta activo:
+Para comprobar que el contenedor esta listo (esperar a que indique estado "healthy"):
     docker compose ps
+
+Para detener el contenedor conservando los datos:
+    docker compose stop
 
 Para reiniciar la base de datos desde cero:
     docker compose down -v
@@ -22,19 +27,23 @@ Para reiniciar la base de datos desde cero:
 
 3. Configuracion de conexion
 Los datos de conexion se leen desde src/main/resources/db.properties.
-Tambien pueden definirse con las variables de entorno:
+Tambien pueden sobrescribirse mediante las variables de entorno:
 - POSCAFE_DB_URL
 - POSCAFE_DB_USER
 - POSCAFE_DB_PASSWORD
 
-4. Pruebas unitarias
-Para ejecutar las pruebas de JUnit 5 (no requieren Docker activo):
-    mvn test
+4. Pruebas unitarias automatizadas
+Para compilar y ejecutar la suite de 30 pruebas unitarias en JUnit 5 (usan DAOs en memoria y no requieren Docker activo):
+    mvn clean test
 
-5. Compilacion y ejecucion
-Con el contenedor de MySQL encendido:
+Resultado esperado: Tests run: 30, Failures: 0, Errors: 0 - BUILD SUCCESS.
+
+5. Compilacion y ejecucion de la aplicacion
+Con el contenedor poscafe-mysql en estado "healthy":
     mvn compile exec:java
 
-6. Acceso inicial
+6. Acceso inicial (cuenta de prueba)
 Correo: admin@poscafe.com
 Contrasena: Admin123!
+
+Desde la pestana Usuarios el administrador puede registrar cuentas adicionales con rol Cajero para operar el Punto de venta y consultar Inventario en modo solo lectura.
